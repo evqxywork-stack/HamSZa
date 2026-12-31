@@ -30,8 +30,7 @@ suite (no private reference corpora) and catalog assertions, signed APK,
 compiled permission check, alignment and independent unsigned payload
 comparison. See TEST-RESULTS.txt and PAYLOAD-COMPARISON.txt. Previous 0.5
 reference corpus tests are historical, not a claim of 0.7 population-wide
-accuracy. The owner plans a broad blind benchmark separately. No outside audit,
-VirusTotal upload or GitHub CI run yet. Physical Android testing of 0.7, real
+accuracy. The owner plans a broad blind benchmark separately. No outside audit or VirusTotal upload. The GitHub CI run [52984643936](https://github.com/evqxywork-stack/HamSZa/actions/runs/52984643936) passed: its independently downloaded unsigned APK matched all seven non-signature entries of the signed 0.7 release. Physical Android testing of 0.7, real
 OEM document providers and end-to-end UI/report flows is still pending.
 
 HamSZa 0.7 reuses the owner-approved 0.6 RSA-3072 signer (SHA-256 d487c7afae73e9539c9f8ed48ee65b102d56f47d31762b3749cf2bc2fa11b0f1) and the existing Android package dev.modguard. An in-place update from 0.6 preserves Android private data. The older 0.5 signer is incompatible. The name, icon and neutral palette change only; there are no new requested permissions. Signed detection pack bytes and pinned verification key are unchanged. Signing material is excluded from public source. See SHA256SUMS.txt for current APK hash.

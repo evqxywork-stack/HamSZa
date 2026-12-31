@@ -2,6 +2,8 @@
 
 ![HamSZa icon](docs/hamsza-icon.svg)
 
+[![Build and verify](https://github.com/evqxywork-stack/HamSZa/actions/workflows/ci.yml/badge.svg)](https://github.com/evqxywork-stack/HamSZa/actions/workflows/ci.yml)
+
 An independent Android tool for offline, consent-based review of Minecraft Java mods, client archives, launcher logs and configuration files. HamSZa helps collect evidence for manual review. It is not an anti-cheat verdict, an antivirus, or proof that a player cheated.
 
 **Download:** [HamSZa 0.7 Beta](https://github.com/evqxywork-stack/HamSZa/releases/tag/v0.7-beta) (signed APK, pre-release).
@@ -46,7 +48,7 @@ python3 verify_payload.py build/aligned.apk /path/to/official-release.apk
 "$BUILD_TOOLS/apksigner" verify --verbose --print-certs /path/to/official-release.apk
 ```
 
-For authorized release builds, the existing private PKCS12 signing key and password file must be supplied using HAMSZA_KEYSTORE and HAMSZA_KEY_PASSWORD_FILE (legacy environment names are also accepted) (alias modguard). Never commit or replace a signing identity merely to build a release. The GitHub CI workflow builds unsigned twice, checks payloads, permissions and alignment; it has not yet run on GitHub.
+For authorized release builds, the existing private PKCS12 signing key and password file must be supplied using HAMSZA_KEYSTORE and HAMSZA_KEY_PASSWORD_FILE (legacy environment names are also accepted) (alias modguard). Never commit or replace a signing identity merely to build a release. The GitHub CI workflow builds unsigned twice, checks payloads, permissions and alignment. The [verified CI run](https://github.com/evqxywork-stack/HamSZa/actions/runs/52984643936) passed; its downloadable unsigned artifact matched all seven non-signature entries of the signed 0.7 APK. This demonstrates payload reproducibility, not independent safety certification.
 
 ## Documentation
 
