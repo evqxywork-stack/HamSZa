@@ -1,0 +1,24 @@
+name: Bug report
+description: Report a reproducible issue without private data
+body:
+  - type: markdown
+    attributes:
+      value: Do not include private logs, account data, original cheat files, signing material or credentials. Security/privacy issues should follow SECURITY.md.
+  - type: input
+    id: version
+    attributes:
+      label: HamSZa version and Android version
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce (synthetic or sanitized inputs only)
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true

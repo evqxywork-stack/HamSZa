@@ -1,0 +1,50 @@
+name: Build and verify
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  unsigned-review:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Install Android build inputs
+        run: sdkmanager --install 'platforms;android-34' 'build-tools;34.0.0'
+      - name: Validate tracked public source inventory
+        run: python3 tools/check_public_tree.py
+      - name: Offline JVM regression tests (no private fixtures)
+        run: bash tests/run.sh
+      - name: Build unsigned APK twice and compare payload
+        shell: bash
+        run: |
+          set -euo pipefail
+          export ANDROID_JAR="$ANDROID_HOME/platforms/android-34/android.jar"
+          export BUILD_TOOLS="$ANDROID_HOME/build-tools/34.0.0"
+          UNSIGNED=1 bash build.sh
+          cp build/aligned.apk "$RUNNER_TEMP/hamsza-first.apk"
+          UNSIGNED=1 bash build.sh
+          python3 verify_payload.py "$RUNNER_TEMP/hamsza-first.apk" build/aligned.apk
+          "$BUILD_TOOLS/zipalign" -c -p 4 build/aligned.apk
+          "$BUILD_TOOLS/aapt2" dump permissions build/aligned.apk | tee build/permissions.txt
+          python3 -c 'from pathlib import Path; lines=Path("build/permissions.txt").read_text().splitlines(); assert [x.strip() for x in lines if x.strip()]==["package: dev.modguard"], lines'
+          if "$BUILD_TOOLS/apksigner" verify build/aligned.apk; then
+            echo 'Unexpected signature on unsigned CI build'; exit 1
+          fi
+          sha256sum build/aligned.apk
+      - name: Upload unsigned review artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: hamsza-unsigned-review
+          path: |
+            build/aligned.apk
+            build/permissions.txt
+          if-no-files-found: error

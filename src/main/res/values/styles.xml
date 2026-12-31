@@ -1,0 +1,26 @@
+<resources>
+    <color name="launcher_background">#101010</color>
+    <style name="Theme.HamSZa" parent="android:style/Theme.Material.NoActionBar">
+        <item name="android:windowBackground">#101010</item>
+        <item name="android:colorBackground">#101010</item>
+        <item name="android:colorAccent">#EEEEEE</item>
+        <item name="android:colorControlNormal">#AFAFAF</item>
+        <item name="android:colorControlActivated">#F1F1F1</item>
+        <item name="android:colorControlHighlight">#33FFFFFF</item>
+        <item name="android:textColorPrimary">#F2F2F2</item>
+        <item name="android:textColorSecondary">#AFAFAF</item>
+        <item name="android:statusBarColor">#101010</item>
+        <item name="android:navigationBarColor">#101010</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightNavigationBar">false</item>
+        <item name="android:alertDialogTheme">@style/Theme.HamSZa.Dialog</item>
+    </style>
+    <style name="Theme.HamSZa.Dialog" parent="android:style/Theme.Material.Dialog.Alert">
+        <item name="android:colorAccent">#F2F2F2</item>
+        <item name="android:colorControlActivated">#F2F2F2</item>
+        <item name="android:colorControlNormal">#B0B0B0</item>
+        <item name="android:colorBackground">#202020</item>
+        <item name="android:textColorPrimary">#F2F2F2</item>
+        <item name="android:textColorSecondary">#B0B0B0</item>
+    </style>
+</resources>

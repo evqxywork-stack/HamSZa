@@ -1,0 +1,166 @@
+PASS 1: folder scan includes JAR/log/GZIP
+PASS 2: launcher text logs selected
+PASS 3: automatic folder excludes unrelated files
+PASS 4: game config selection
+PASS 5: private game files skipped
+PASS 6: enabled suspicious config is weak evidence
+PASS 7: disabled flag ignored and values not exported
+PASS 8: ordinary game options do not trigger config flag
+PASS 9: credential file not read
+PASS 10: oversized config marked incomplete
+PASS 11: binary config marked incomplete
+PASS 12: simple YAML setting, comment and disabled flag ignored
+PASS 13: malformed archive reported invalid
+PASS 14: empty archive not declared clean
+PASS 15: unsafe path not extracted
+PASS 16: technical log indicators
+PASS 17: chat ignored; raw private token excluded
+PASS 18: English status and report labels
+PASS 19: compressed log parsed
+PASS 20: ordinary launcher Java agent informational
+PASS 21: same file baseline
+PASS 22: append-only log baseline
+PASS 23: modified/truncated baseline
+TOTAL 23 PASS
+DetectionPackTest: 40 checks passed
+PASS 1: dated loader context with explicit timezone
+PASS 2: multiline mod list is discovery, no invented time
+PASS 3: nested mod list parsed
+PASS 4: explicit load and clock-only time
+PASS 5: failure is not a successful load
+PASS 6: unbracketed ISO timestamp and record
+PASS 7: agent and integrity indicators
+PASS 8: structured and player chat ignored
+PASS 9: raw log, paths and secrets excluded
+PASS 10: uncertain dates and limitations explicit
+PASS 11: same events for gzip
+PASS 12: unsafe metadata excluded
+PASS 13: version-aware cross-file correlation
+PASS 14: correlation does not disclose file names or claim verified load
+PASS 15: scanner extracts structured declared ID from synthetic JAR
+PASS 16: correlation works end-to-end for selected actual synthetic JAR and log bytes
+PASS 17: bounded events reserve space for integrity signals
+PASS 18: mod entries require active list context
+TOTAL 18 PASS
+IntegrityTest: 26 checks passed
+PASS 1: SHA-256 and pack revision
+PASS 2: Rule pack revision at export and time of scan
+PASS 3: Evidence sorted strongest first
+PASS 4: Exact matches distinguished from other findings
+PASS 5: Family indicator and baseline informational
+PASS 6: Incomplete coverage independent of positive finding
+PASS 7: No automatic sanctions; limitations explicit
+PASS 8: Raw log lines, private tokens, source identifiers and log metadata excluded
+PASS 9: Sanitized timeline and cross-file correlation exported
+PASS 10: JSON escaping for untrusted names
+PASS 11: Invalid file and unavailable hash
+PASS 12: Bounded report and disclosed truncation
+PASS 13: Empty export
+PASS 1: network alone is informational
+PASS 2: co-occurring HTTP and class definition references require review
+PASS 3: network and session token indicators combined
+PASS 4: no original credential values exported
+PASS 5: process launch alone is informational
+PASS 6: ordinary file/network/reflection not sufficient
+CapabilitiesTest: 6 checks passed
+BytecodeAnalysisTest passed: 8 decoded harmless callsites, unused refs, separate/related methods, unresolved virtual calls
+ConfigScannerTest: 40 checks passed
+PASS 1: scope independent of selection order
+PASS 2: different selected folder sets are different scopes
+PASS 3: keyed path identifiers are local and opaque
+PASS 4: same-name files distinguished and all five outcomes counted
+PASS 5: incomplete current scope never claims removal
+PASS 6: incomplete previous scope never claims addition
+PASS 7: no baseline or changed scope cannot compare
+PASS 8: enumerated path can later receive full digest and identical observations deduplicate
+PASS 9: conflicting observations stay unknown
+PASS 10: canonical persistence round trip
+PASS 11: truncation, unsupported schema and corrupt content safely rejected
+PASS 12: oversized persisted string rejected
+PASS 13: complete empty scope distinct from absent or incomplete scope
+PASS 14: unavailable empty scope does not imply removal
+PASS 15: entry cap forces incomplete coverage; largest snapshot safely persists
+PASS 16: raw identifiers cannot be persisted
+PASS 17: persistence and report exclude raw identifiers or paths; report excludes all hashes
+PASS 18: report conservatively describes coverage and scope changes
+PASS 19: local item details match aggregate counts
+PASS 20: local details do not claim removals on incomplete coverage
+TOTAL 20 PASS
+PASS 1: Direct selected candidates; audit still in progress
+PASS 2: Distinct complete, partial, failed and unscanned counts
+PASS 3: Coverage explicitly incomplete
+PASS 4: Policy exclusions separate from access and cancellation reasons
+PASS 5: Structured counters
+PASS 6: No literal private value: DO_NOT_SHARE_CREDENTIALS
+PASS 7: No literal private value: DO_NOT_SHARE_IMAGE
+PASS 8: No literal private value: SECRET_DOCUMENT_ID
+PASS 9: No literal private value: PRIVATE_MOD_NAME
+PASS 10: No literal private value: PRIVATE_LOG_NAME
+PASS 11: No literal private value: PRIVATE_CONFIG_NAME
+PASS 12: No literal private value: content://
+PASS 13: No literal private value: /storage/
+PASS 14: Generic category retained without names
+PASS 15: No clean guarantee
+PASS 16: Finished audit immutable; duplicate finish ignored
+PASS 17: Intentional exclusions do not masquerade as incomplete inspection, but limits explicit
+PASS 18: No candidates not confused with scan verdict
+PASS 19: Unknown descendants limited; no false completeness
+PASS 20: Bounded notes and full aggregate counts; important note retained
+GameIntegrityTest: 2480 checks passed
+PASS 1: empty case directory
+PASS 2: consent is required
+PASS 3: case save
+PASS 4: checklist and report retained
+PASS 5: persists across reopen
+PASS 6: invalid path rejected
+PASS 7: invalid checklist and empty report rejected
+PASS 8: bounded case size
+PASS 9: case count limit does not silently delete
+PASS 10: explicit case removal
+PASS 11: combined evidence export contains audit and snapshot comparison
+CaseStoreTest: 11 checks passed
+PASS 1: reference and incomplete coverage coexist
+PASS 2: family not confused with artifact match
+PASS 3: weak trace not exact match
+PASS 4: invalid takes precedence
+PASS 5: partial never shown as no indicators
+PASS 6: totals distinct evidence and independent incomplete count
+PASS 7: explicit interpretation
+ResultPresentationTest: 7 checks passed
+PASS 1: central directory count mismatch rejected
+PASS 2: expanded symbolic references rejected
+PASS 3: CR/CRLF handling
+PASS 4: malformed UTF8 marked incomplete
+PASS 5: exact log cap plus one byte marked incomplete
+PASS 6: nested metadata cannot impersonate declared client and free text is excluded
+ParserSafetyTest: 6 checks passed
+PASS 1: exact reference artifact alone not corroboration
+PASS 2: generic true config setting stays unattributed despite filename
+PASS 3: filename and generic module alone do not attribute family
+PASS 4: generic config/bytecode category cross-reference only
+PASS 5: structural fingerprints distinguished from exact match
+PASS 6: generic name mention and player chat do not corroborate a family
+PASS 7: structured discovery/failure distinct from successful load
+PASS 8: ambiguous dd ID remains unattributed
+PASS 9: artifact and typed log identity corroborate reported family only
+PASS 10: fuzzy similarity does not promote to corroborated identity
+PASS 11: exact technical namespace observation
+PASS 12: namespace substring without exact boundary does not corroborate
+PASS 13: self-declared ID alone cannot promote corroboration
+PASS 14: failed-only log is not discovery corroboration
+PASS 15: invalid files do not add named corroboration
+PASS 16: no private paths, raw logs or speculative percentages
+EvidenceCorrelationTest: 16 checks passed
+ReportSizeTest: 2 checks passed
+PASS 1: precise final branding
+PASS 2: upgrade identity and label retained
+PASS 3: native theme and adaptive icon configured
+PASS 4: adaptive and themed icon resources
+PASS 5: both report formats rebranded
+PASS 6: signed pack bytes unchanged
+PASS 7: no new permission and backup disabled
+BrandTest: 7 checks passed
+
+Upgrade check: 0.6 -> 0.7 package dev.modguard, versionCode 7 -> 8, same certificate. PASS.
+Signed rule-pack byte checksums unchanged. PASS.
+Adaptive and monochrome icon XML compiled. PASS.

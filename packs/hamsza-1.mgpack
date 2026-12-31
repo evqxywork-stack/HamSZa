@@ -1,0 +1,11 @@
+MODGUARD-DETECTION-PACK 1
+revision=1
+source=ModGuard reviewed reference catalog
+entry=CLIENT	027e6416484838a69da359714ba6e99ade5c06153cc4e5b55901ce7fa20c6e11	ThunderHack	ThunderHack Recode 1.7	Publisher release https://github.com/Pan4ur/ThunderHack-Recode/releases
+entry=CLIENT	6f176539c97948ea31dcb528625edeb55c653cabbaa26151b54d2ef6122f68bb	Orchard	Orchard 1.21.11	Owner-supplied reference, locally hashed
+entry=CLIENT	7ffb501c4cf1b16619e11a1f8582c77f4195397d6cc785c7d442cde044716e7f	Wurst	Wurst Client 7.58 MC 1.21.11	Publisher release https://github.com/Wurst-Imperium/Wurst7
+entry=CLIENT	93390cfdb1030e47f116357ba421c90a9b1ca4832b6551c2dec1ade5eeb42e71	Meteor	Meteor Client 1.21.11 build 86	Publisher Maven snapshot https://github.com/MeteorDevelopment/meteor-client
+entry=CLIENT	dc18be43681601d6f72c6c0809a65e2bf7b4289a1adc2fc2b05d126f673775a2	NovaClient	NovaClient 0.6.1 (MC 1.21.11)	Publisher release https://github.com/MoleClient/novaclient/releases/tag/v06.1
+entry=CLIENT	e17b4611fdb4f067b60ea4bd7344aff8dae34c57cabdfecc9f64c984a4418bfa	Donut Client	Donut Client 4.0 (MC 1.21.11)	Publisher release https://github.com/Raindots/donut-client/releases/tag/v4.0
+entry=CLIENT	ea0a1bc408bb50f38975a07004661438f0dbc1f52a0845549174b8b87d106aa4	Doomsday	Doomsday owner sample	Owner-supplied reference, locally hashed
+signature=sJydQMMCGUQXxwHchZDeL37in8Mr08e+9FalM0Sbq8NgrJPkf4PFYPN4pQ/KeVZdL/dWLg+21J7GpoYa/y2NtejtQaJUe0hcHa6oLAR4MJHG1BkcJfjmEMDfNBEBbxRvsNXKirUxF5SQOtCDLzof73URanvC47Dxssv4R+ZEJkseL8CGmlsTYEfrpF5EHklFYstvb3qduvStipE3cD2jHU2sjEWFWO5xqWvzK9u2v7+R3IuD3yEoNXFApcaxvd30UQ3a4tsbEGd0Y1N0m/EMmOSmadrdaMw3/dOTS0+gxnfmhSSYmXf6BSUtLVo56fb1dbuROE2lGUwcdkyxkdI87H5a8E0OyIk3drSZSYEodvtMDYUvQjdrJyGpHqTgKixtHojRvzwfLIDeHGmkb813aBFqDrV41ZbXLW0OYCdB8YjOCOxafyacCs4xYmgv9QL9IVnmerd6MqIRAKhnYND5ExKSoYa/GdJ1DiR+sc5LELHrBt9ZabKKjKfQWMhuIEDc

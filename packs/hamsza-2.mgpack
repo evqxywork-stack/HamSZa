@@ -1,0 +1,15 @@
+MODGUARD-DETECTION-PACK 1
+revision=2
+source=ModGuard reviewed reference catalog
+entry=CLIENT	027e6416484838a69da359714ba6e99ade5c06153cc4e5b55901ce7fa20c6e11	ThunderHack	ThunderHack Recode 1.7	Publisher release https://github.com/Pan4ur/ThunderHack-Recode/releases
+entry=CLEAN	2eb2d6db9964fcf2e44e2be1e4d172b8c4e829e385c8f31636de94a1708c2076	Mod Menu	Mod Menu 17.0.1	Verified Modrinth artifact https://api.modrinth.com/v2/version/cLkYaVuL
+entry=CLEAN	5135c41da5b43cbdcb29424bde65195143ac4084e23834c8eac065942201c78b	Lithium	Lithium 0.21.4+mc1.21.11	Verified Modrinth artifact https://api.modrinth.com/v2/version/Ow7wA0kG
+entry=CLEAN	63bcf20cf433fd6eade427be0303827b0b84c2bc48669a40037276c5e339c6be	Fabric API	Fabric API 0.141.7+1.21.11	Verified Modrinth artifact https://api.modrinth.com/v2/version/aBAd8A8F
+entry=CLIENT	6f176539c97948ea31dcb528625edeb55c653cabbaa26151b54d2ef6122f68bb	Orchard	Orchard 1.21.11	Owner-supplied reference, locally hashed
+entry=CLIENT	7ffb501c4cf1b16619e11a1f8582c77f4195397d6cc785c7d442cde044716e7f	Wurst	Wurst Client 7.58 MC 1.21.11	Publisher release https://github.com/Wurst-Imperium/Wurst7
+entry=CLIENT	93390cfdb1030e47f116357ba421c90a9b1ca4832b6551c2dec1ade5eeb42e71	Meteor	Meteor Client 1.21.11 build 86	Publisher Maven snapshot https://github.com/MeteorDevelopment/meteor-client
+entry=CLIENT	dc18be43681601d6f72c6c0809a65e2bf7b4289a1adc2fc2b05d126f673775a2	NovaClient	NovaClient 0.6.1 (MC 1.21.11)	Publisher release https://github.com/MoleClient/novaclient/releases/tag/v06.1
+entry=CLIENT	e17b4611fdb4f067b60ea4bd7344aff8dae34c57cabdfecc9f64c984a4418bfa	Donut Client	Donut Client 4.0 (MC 1.21.11)	Publisher release https://github.com/Raindots/donut-client/releases/tag/v4.0
+entry=CLIENT	ea0a1bc408bb50f38975a07004661438f0dbc1f52a0845549174b8b87d106aa4	Doomsday	Doomsday owner sample	Owner-supplied reference, locally hashed
+entry=CLEAN	ebacdddfc49336bfceea2ce09b8993a4d35708b0d3a1acd409d2fc2d44070026	Sodium	Sodium 0.8.15+mc1.21.11	Verified Modrinth artifact https://api.modrinth.com/v2/version/YDluZZCl
+signature=YhAQrA20T+4mVJ4DxbLgh08n5ZrTl0QYJQjJ2XQlDIsktCwYTkTvACf50ha3tHpN7c/Gl0O77uQ5wCMu12be9G/1iNyv63wufBz3Jc6GjShn+6H1/gR3N0kmgzowAMsDR9XATuq8aajkaKY0ZYGJqbtcRvcg6n6R9XS1czyGa7g5n+rIsCOiYbphOhz7DbEvVzXbETT+9MI6RuyVZJD9pQleRZbUgZlbIATTs6Jlm0DdK8thJGDsSEHyPSm+aR7k/Zm+eWWX1FNwl41BMm7gdyZAhDL45QNLVANr7/PUUhZ2lomMAVjqTCYyfImgSnICKtkFIkBAnI5H/7DZrGQAef1NfY4Qn0o2zGpp9ueYh+LDR8Rthtj8CN/g9gQlsls6V9QW02CkKTvKvIfUTZ7f3GlCnOsQH5KY8vV19pgLcqbMipWgjBhucPAW6JxY4gps1GBOTI7y5Tf9ZApkpPpLCHa3BPBwwh1m4V4lD+Unb18tymi6eDkoQUzGmGMEROkP
