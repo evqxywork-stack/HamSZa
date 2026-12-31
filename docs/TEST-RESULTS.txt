@@ -42,7 +42,7 @@ PASS 16: correlation works end-to-end for selected actual synthetic JAR and log 
 PASS 17: bounded events reserve space for integrity signals
 PASS 18: mod entries require active list context
 TOTAL 18 PASS
-IntegrityTest: 26 checks passed
+IntegrityTest: 216 checks passed
 PASS 1: SHA-256 and pack revision
 PASS 2: Rule pack revision at export and time of scan
 PASS 3: Evidence sorted strongest first
@@ -56,6 +56,12 @@ PASS 10: JSON escaping for untrusted names
 PASS 11: Invalid file and unavailable hash
 PASS 12: Bounded report and disclosed truncation
 PASS 13: Empty export
+PASS 14: structured evidence tier independent from coverage
+PASS 15: 51 repeated warnings grouped with accurate coverage, excludes archive findings
+PASS 16: occurrence and log counts exact; repetition never raises level
+PASS 17: group report uses rule names and aggregate counts only
+PASS 18: structured grouped report preserves counts
+PASS 19: bounded export discloses omitted groups
 PASS 1: network alone is informational
 PASS 2: co-occurring HTTP and class definition references require review
 PASS 3: network and session token indicators combined
@@ -63,7 +69,7 @@ PASS 4: no original credential values exported
 PASS 5: process launch alone is informational
 PASS 6: ordinary file/network/reflection not sufficient
 CapabilitiesTest: 6 checks passed
-BytecodeAnalysisTest passed: 8 decoded harmless callsites, unused refs, separate/related methods, unresolved virtual calls
+BytecodeAnalysisTest passed: 8 decoded harmless callsites, concrete caller/offset/target, bounded details, independent review clues, unused refs and bounded call relationships
 ConfigScannerTest: 43 checks passed
 PASS 1: scope independent of selection order
 PASS 2: different selected folder sets are different scopes
@@ -85,7 +91,16 @@ PASS 17: persistence and report exclude raw identifiers or paths; report exclude
 PASS 18: report conservatively describes coverage and scope changes
 PASS 19: local item details match aggregate counts
 PASS 20: local details do not claim removals on incomplete coverage
-TOTAL 20 PASS
+PASS 21: complete enumeration is not complete hashing
+PASS 22: all SHA-256 digests are needed for a reference
+PASS 23: truncated inventory cannot become a reference even with all retained digests
+PASS 24: enumerated empty folder is a valid, explicit inventory
+PASS 25: inspection-budget skipped digests stay unknown without erasing enumerated paths
+PASS 26: local comparison groups new, changed, removed and unknown names
+PASS 27: local names strip unsafe paths and controls, current name preferred
+PASS 28: export remains aggregate-only
+PASS 29: local rows bounded and omissions explicit
+TOTAL 29 PASS
 PASS 1: Direct selected candidates; audit still in progress
 PASS 2: Distinct complete, partial, failed and unscanned counts
 PASS 3: Coverage explicitly incomplete
@@ -126,7 +141,13 @@ PASS 4: invalid takes precedence
 PASS 5: partial never shown as no indicators
 PASS 6: totals distinct evidence and independent incomplete count
 PASS 7: explicit interpretation
-ResultPresentationTest: 7 checks passed
+PASS 8: combined indicators contextual rather than strong identity
+PASS 9: repeated findings never raise confidence tier
+PASS 10: exact artifact evidence separate from coverage
+PASS 11: no evidence does not imply complete inspection
+PASS 12: invalid input cannot supply reliable tier
+PASS 13: log cannot be an exact artifact proof
+ResultPresentationTest: 13 checks passed
 PASS 1: central directory count mismatch rejected
 PASS 2: expanded symbolic references rejected
 PASS 3: CR/CRLF handling
@@ -161,3 +182,16 @@ PASS 6: signed pack bytes unchanged
 PASS 7: no new permission and backup disabled
 BrandTest: 7 checks passed
 ScanOrderTest: 11 checks passed
+
+Additional integration checks:
+- Verified 27 official publisher JARs, including actual artifact digests
+  and metadata (IntegrityTest: 432 checks with publisher controls).
+- Static full scanner on these 27 JARs: 21 no indicators; 4 incomplete
+  with no positive evidence; 2 limited review signals (uninspectable
+  executable components). Zero known-client or exact-cheat verdicts.
+- Two authorized local reference artifacts both produced exact matches;
+  inert archive-metadata variants both produced related structure indicators,
+  review-only and not exact matches. Private artifacts are not included.
+- 51 log findings grouped into one rule group in synthetic export tests.
+- This is not a representative blind accuracy benchmark; physical-device
+  testing and independent safety review remain outstanding.

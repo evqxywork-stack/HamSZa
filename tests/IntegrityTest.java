@@ -57,6 +57,16 @@ public final class IntegrityTest {
             ("{\"id\":\"fake\",\"version\":\"1.0\",\"depends\":"+known+"}").getBytes(StandardCharsets.UTF_8)
         }));
         check(forged.findings.containsKey("Integrity catalog: no reference")&&!forged.findings.containsKey("Integrity catalog: digest differs"),"scanner ignores forged nested identity");
+        check(IntegrityCatalog.REFERENCES.length>=20,"expanded catalog contains independently verified releases");
+        Set<String> digests=new HashSet<>();
+        for(IntegrityCatalog.Reference ref:IntegrityCatalog.REFERENCES){
+            check(digests.add(ref.sha256)&&ref.sha256.matches("[0-9a-f]{64}")&&ref.sha512.matches("[0-9a-f]{128}")&&ref.size>0,"unique valid publisher digest "+ref.filename);
+            List<ModIdentity> declared=parse(META,"{\"id\":\""+ref.id+"\",\"version\":\""+ref.version+"\"}");
+            check(declared.size()==1,"catalog metadata supported by scanner "+ref.filename);
+            check(match(ref.sha256,declared).strength==0,"exact known original "+ref.filename);
+            check(match(UNKNOWN,declared).strength==1,"same version differing digest is review-only "+ref.filename);
+            check(IntegrityCatalog.compare(UNKNOWN,null,"[Mod] "+ref.filename).get(0).key.contains("publisher filename differs"),"filename spoof is weak context "+ref.filename);
+        }
         if(args.length>0){
             for(IntegrityCatalog.Reference ref:IntegrityCatalog.REFERENCES){
                 File file=new File(args[0],ref.filename);byte[] bytes=Files.readAllBytes(file.toPath());

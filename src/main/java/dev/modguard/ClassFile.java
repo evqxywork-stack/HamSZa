@@ -11,8 +11,9 @@ final class ClassFile {
         String text(){return (owner+"."+name+" "+descriptor).toLowerCase(Locale.ROOT);}
     }
     static final class Call {
-        final Ref target; final int opcode;
-        Call(Ref target,int opcode){this.target=target;this.opcode=opcode;}
+        final Ref target; final int opcode,offset;
+        Call(Ref target,int opcode){this(target,opcode,-1);}
+        Call(Ref target,int opcode,int offset){this.target=target;this.opcode=opcode;this.offset=offset;}
     }
     static final class Method {
         final String name,descriptor; final List<Call> calls;

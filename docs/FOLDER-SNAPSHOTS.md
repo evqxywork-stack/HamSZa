@@ -24,3 +24,17 @@ The versioned snapshot format accepts at most 1,024 entries and 140,000 characte
 ## Verification
 
 Synthetic pure-JVM tests cover exact scope matching, local opaque identifiers, duplicate display names, all five outcomes, unknown file digests, incomplete scans, changing folder selection, discovery-to-hash updates, conflicting observations, empty inventories, caps, corruption and privacy. Twenty synthetic checks passed, including local change-item classification. Physical Android storage-provider behavior and granted-folder access need device testing.
+
+## 0.9 comparison references
+
+Folder-only scans automatically retain the previous fully hashed inventory.
+This is separate from the manually pinned baseline (legacy baseline format
+remains compatible). Both comparisons use exact authorized folder scope.
+The UI shows grouped local display names for added, changed, removed from
+selection and unknown files; text/JSON exports retain aggregate comparison
+counts only. A complete inventory requires all discovered supported files
+to have full-file hashes and complete enumeration, including no budget skips
+or cancellation. Individual content-analysis limits do not invalidate a
+complete byte hash; this distinction is shown and never certifies safety.
+Eight scopes per reference type are retained; Clear history removes both
+types of references without modifying game files.

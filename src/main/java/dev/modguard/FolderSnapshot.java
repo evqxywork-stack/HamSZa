@@ -24,6 +24,23 @@ public final class FolderSnapshot {
         this.scopeKey=scopeKey;this.complete=complete;this.entries=Collections.unmodifiableMap(new TreeMap<>(entries));
     }
     public int size(){return entries.size();}
+    /** Counts full digests; content analysis may still have its own independent coverage limits. */
+    public int hashedCount(){int n=0;for(String hash:entries.values())if(!hash.isEmpty())n++;return n;}
+    /** A capture is suitable as a comparison reference only if every enumerated item was hashed. */
+    public boolean fullyHashed(){return complete&&hashedCount()==entries.size();}
+    public String inventoryCoverage(){return "Folder inventory: "+size()+" supported item(s); SHA-256 available for "+hashedCount()+"."+(!complete?" Enumeration incomplete.":hashedCount()!=size()?" Some digests unavailable.":" Complete enumeration and hashing.")+" Content inspection has separate coverage.\n";}
+    /** A provider-supplied label must never become a stored path or URI. */
+    static String safeDisplayName(String name){
+        if(name==null||name.isEmpty()||name.indexOf('/')>=0||name.indexOf('\\')>=0||name.indexOf(':')>=0
+                ||name.indexOf('?')>=0||name.indexOf('#')>=0)return "Unnamed selected file";
+        StringBuilder b=new StringBuilder();int n=0;
+        for(int i=0;i<name.length()&&n<140;){
+            int c=name.codePointAt(i);i+=Character.charCount(c);
+            if(Character.isISOControl(c)||Character.getType(c)==Character.FORMAT||Character.getType(c)==Character.LINE_SEPARATOR||Character.getType(c)==Character.PARAGRAPH_SEPARATOR)continue;
+            b.appendCodePoint(c);n++;
+        }
+        String v=b.toString().trim();return v.isEmpty()?"Unnamed selected file":v;
+    }
     /** Local persistent, random 32-byte secret keys make guessed path names difficult to recover from stored IDs. */
     public static String opaqueKey(byte[] localSecret,String rawIdentifier){
         if(localSecret==null||localSecret.length!=32||rawIdentifier==null||rawIdentifier.isEmpty()||rawIdentifier.length()>32768)
@@ -117,6 +134,35 @@ public final class FolderSnapshot {
         }
         for(String key:previous.entries.keySet())if(!current.entries.containsKey(key))changes.put(key,current.complete?"Removed from selection":"Unknown");
         return changes;
+    }
+
+    /** Local names and opaque suffixes are deliberately excluded from exported reports. */
+    static String localChangeDetails(FolderSnapshot previous,FolderSnapshot current,Map<String,String> oldNames,Map<String,String> currentNames){
+        Map<String,String> changed=changedItems(previous,current);
+        if(changed.isEmpty())return "No changed items recorded.\n";
+        String[] statuses={"Changed","Added","Removed from selection","Unknown"};
+        StringBuilder out=new StringBuilder();int shown=0;
+        for(String status:statuses){
+            List<String> keys=new ArrayList<>();
+            for(Map.Entry<String,String> e:changed.entrySet())if(status.equals(e.getValue()))keys.add(e.getKey());
+            if(keys.isEmpty())continue;
+            Map<String,String> labels=new HashMap<>();
+            Map<String,Integer> labelCounts=new HashMap<>();
+            for(String key:keys){
+                String v=currentNames.get(key);if(v==null)v=oldNames.get(key);
+                String label=safeDisplayName(v);labels.put(key,label);labelCounts.merge(label,1,Integer::sum);
+            }
+            Collections.sort(keys,Comparator.comparing((String k)->labels.get(k),String.CASE_INSENSITIVE_ORDER).thenComparing(k->k));
+            out.append(status).append(" (").append(keys.size()).append(")\n");
+            for(String key:keys){
+                if(shown>=200)break;
+                String label=labels.get(key);out.append(" • ").append(label);
+                if(labelCounts.get(label)>1)out.append(" · ").append(key,0,6);
+                out.append('\n');shown++;
+            }
+        }
+        if(shown<changed.size())out.append(changed.size()-shown).append(" additional local change details omitted.\n");
+        return out.toString();
     }
 
     /** Versioned, bounded, canonical ASCII serialization. Checksum detects accidental corruption, not malicious tampering. */

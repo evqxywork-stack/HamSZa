@@ -6,7 +6,7 @@
 
 An independent Android tool for offline, consent-based review of Minecraft Java mods, client archives, launcher logs and configuration files. HamSZa helps collect evidence for manual review. It is not an anti-cheat verdict, an antivirus, or proof that a player cheated.
 
-**Download:** [HamSZa 0.8.1 Beta](https://github.com/evqxywork-stack/HamSZa/releases/tag/v0.8.1-beta) (signed APK, pre-release).
+**Download:** [HamSZa 0.9 Beta](https://github.com/evqxywork-stack/HamSZa/releases/tag/v0.9-beta) (signed APK, pre-release).
 
 Android 8.0+ (API 26). Android 11+ storage restrictions remain in effect. The app-owned interface and reports are in English. No affiliation with Mojang or the referenced clients is implied.
 
@@ -72,3 +72,11 @@ The 0.7 beta introduced the renamed HamSZa project (formerly ModGuard). It retai
 - No detection rule relies on a renamed test mod ID alone.
 - No new Android permissions or network access. No automatic sanctions;
   user-provided test files are not included.
+
+### 0.9 beta
+- More concrete static method/call-site evidence and independent review signals.
+- Expanded offline publisher reference catalogue.
+- Grouped log findings and evidence tiers independent of content-analysis coverage.
+- Previous fully hashed folder inventory comparison alongside explicitly pinned
+  baselines, with locally visible changes and aggregate-only exported summaries.
+- No new Android permissions, no execution of inputs, no numerical cheating probabilities.

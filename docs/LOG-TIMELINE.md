@@ -21,3 +21,9 @@ Tests use synthetic logs through the scanner input entry point: clock-only and d
 for archives that already have independent review indicators. Arbitrary
 renamed mod IDs are not treated as cheat signatures. Matching metadata does
 not authenticate a binary, prove that a mod loaded, or establish use.
+
+0.9 groups repeated finding labels across inspected ordinary and compressed
+log file results. Each group reports recorded occurrence counts, number of
+log results carrying the finding and coverage context. Repetition never
+raises the evidence tier, and grouping does not imply a number of cheats,
+players, sessions, or executions. Individual file findings remain available.

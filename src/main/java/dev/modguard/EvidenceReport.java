@@ -27,8 +27,7 @@ public final class EvidenceReport {
 
     private static Level level(Scanner.Finding f) {
         if (f.strength >= 3) {
-            String name = f.label.toLowerCase(Locale.ROOT);
-            if (name.endsWith("— reference sample match") || name.endsWith("— published build match") || name.startsWith("signed pack match:"))
+            if (ResultPresentation.isReference(f))
                 return Level.EXACT_REFERENCE_MATCH;
             return Level.STRONG_FAMILY_INDICATOR;
         }
@@ -81,7 +80,7 @@ public final class EvidenceReport {
             Scanner.Result r = results.get(i);
             if (r == null) continue;
             boolean exact = false, strong = false, review = false;
-            for (Scanner.Finding f : r.findings.values()) {
+            if(!r.invalid)for (Scanner.Finding f : r.findings.values()) {
                 if (f == null) continue;
                 Level level = level(f);
                 if (level == Level.EXACT_REFERENCE_MATCH) exact = true;
@@ -97,6 +96,44 @@ public final class EvidenceReport {
         return counts;
     }
 
+    private static int[] confidenceCounts(List<Scanner.Result> results){
+        int[] counts=new int[ResultPresentation.Confidence.values().length];
+        for(Scanner.Result r:results)if(r!=null)counts[ResultPresentation.confidence(r).ordinal()]++;
+        return counts;
+    }
+    private static void appendLogGroups(StringBuilder b,List<Scanner.Result> results){
+        LogFindingGroups.Summary g=LogFindingGroups.summarize(results);
+        if(g.logFiles==0)return;
+        b.append("\nGROUPED LOG FINDINGS\n").append(g.reviewGroups).append(" review rule type(s) in ")
+            .append(g.reviewFiles).append(" of ").append(g.logFiles).append(" log file result(s); ")
+            .append(g.partialFiles).append(" partial, ").append(g.invalidFiles).append(" invalid.\n");
+        for(LogFindingGroups.Group group:g.exported())b.append("  · ").append(safe(group.label,150))
+            .append(" — ").append(group.tier().replace('_',' ').toLowerCase(Locale.ROOT)).append("; ")
+            .append(group.occurrences).append(" recorded occurrence(s), ").append(group.logFiles)
+            .append(" log file result(s), ").append(group.reviewFiles).append(" with review evidence, ")
+            .append(group.partialFiles).append(" partial.\n");
+        if(g.groupCount()>LogFindingGroups.EXPORT_GROUP_LIMIT)b.append("Additional rule groups omitted: ")
+            .append(g.groupCount()-LogFindingGroups.EXPORT_GROUP_LIMIT).append(".\n");
+        b.append(LogFindingGroups.LIMITATION).append('\n');
+    }
+    private static void appendLogGroupsJson(StringBuilder b,List<Scanner.Result> results){
+        LogFindingGroups.Summary g=LogFindingGroups.summarize(results);
+        b.append("{\"logFiles\":").append(g.logFiles).append(",\"reviewLogFiles\":").append(g.reviewFiles)
+            .append(",\"partialLogFiles\":").append(g.partialFiles).append(",\"invalidLogFiles\":").append(g.invalidFiles)
+            .append(",\"totalRuleGroups\":").append(g.groupCount()).append(",\"reviewRuleGroups\":").append(g.reviewGroups)
+            .append(",\"ruleGroupsOmitted\":").append(Math.max(0,g.groupCount()-LogFindingGroups.EXPORT_GROUP_LIMIT)).append(',');
+        field(b,"limitations",LogFindingGroups.LIMITATION,1000);b.append(",\"groups\":[");
+        boolean first=true;
+        for(LogFindingGroups.Group group:g.exported()){
+            if(!first)b.append(',');first=false;b.append('{');field(b,"label",group.label,150);b.append(',');
+            field(b,"highestEvidenceTier",group.tier(),60);
+            b.append(",\"recordedOccurrences\":").append(group.occurrences).append(",\"logFileResults\":").append(group.logFiles)
+                .append(",\"reviewLogFileResults\":").append(group.reviewFiles)
+                .append(",\"partialLogFileResults\":").append(group.partialFiles).append('}');
+        }
+        b.append("]}");
+    }
+
     public static String text(List<Scanner.Result> results, String packVersion) {
         StringBuilder b = new StringBuilder();
         results=ResultPresentation.prioritized(results);
@@ -110,12 +147,18 @@ public final class EvidenceReport {
             .append("Combined or weak indicators: ").append(counts[2]).append(" file(s)\n")
             .append("Incomplete coverage: ").append(counts[3]).append(" | Invalid files: ").append(counts[4]).append("\n")
             .append("Categories may overlap.\n");
+        b.append("\nEVIDENCE TIERS (not probabilities or player verdicts)\n");
+        int[] tiers=confidenceCounts(results);
+        for(ResultPresentation.Confidence c:ResultPresentation.Confidence.values())b.append("  · ").append(c.label)
+            .append(": ").append(tiers[c.ordinal()]).append(" file result(s)\n");
+        b.append("Coverage is independent of evidence tier. Repeated indicators do not increase the tier.\n");
         b.append("\nINTERPRETATION\n")
             .append("Exact reference match: bytes match a cataloged reference SHA-256; a nested match may identify only the embedded archive.\n")
             .append("Strong family indicator: recognizable family signatures, not an exact file match.\n")
             .append("Combined / weak indicators: review in context; legitimate mods can behave similarly.\n")
             .append("Informational: context, not suspicion by itself.\n")
             .append(LIMITATION).append("\n").append(PRIVACY).append("\n");
+        appendLogGroups(b,results);
         String cross=EvidenceCorrelation.report(results);if(!cross.isEmpty()){b.append("\nCROSS-SOURCE EVIDENCE\n");appendLines(b,cross);}
         String correlation = correlation(results, results.size());
         if (!correlation.isEmpty()) { b.append("\nCROSS-FILE CORRELATION (CONTEXT ONLY)\n"); appendLines(b, correlation); }
@@ -125,6 +168,8 @@ public final class EvidenceReport {
             if (r == null) continue;
             b.append("\n--- FILE ").append(i + 1).append(" ---\n")
                 .append("Name: ").append(safe(r.name, 240)).append("\nAssessment: ").append(assessment(r))
+                .append("\nEvidence tier: ").append(ResultPresentation.confidenceLabel(r))
+                .append(" — ").append(ResultPresentation.confidenceExplanation(ResultPresentation.confidence(r)))
                 .append("\nRule pack at scan: ").append(safe(r.packVersion,80))
                 .append("\nCoverage: ").append(r.invalid ? "Invalid input" : r.incomplete ? "Incomplete" : "No recorded scan-limit warnings")
                 .append("\nSHA-256: ").append(hash(r).isEmpty() ? "Unavailable" : hash(r))
@@ -233,6 +278,12 @@ public final class EvidenceReport {
         b.append("\"summary\":{\"exactReferenceFiles\":").append(counts[0])
             .append(",\"strongFamilyFiles\":").append(counts[1]).append(",\"reviewIndicatorFiles\":").append(counts[2])
             .append(",\"incompleteFiles\":").append(counts[3]).append(",\"invalidFiles\":").append(counts[4]).append("},");
+        b.append("\"evidenceTierCounts\":{");int[] tiers=confidenceCounts(results);boolean firstTier=true;
+        for(ResultPresentation.Confidence c:ResultPresentation.Confidence.values()){
+            if(!firstTier)b.append(',');firstTier=false;quote(b,c.name(),60);b.append(':').append(tiers[c.ordinal()]);
+        }
+        b.append("},");field(b,"evidenceTierLimitations","Evidence tiers describe recorded evidence only, not probabilities, inspection coverage or whether a player cheated.",350);
+        b.append(",\"logFindingGroups\":");appendLogGroupsJson(b,results);b.append(',');
         field(b, "limitations", LIMITATION, 1000); b.append(',');
         field(b, "privacy", PRIVACY, 500); b.append(",\"crossFileCorrelation\":");
         stringArray(b, reportLines(correlation(results, results.size())), 49); b.append(",\"crossSourceEvidence\":");stringArray(b,reportLines(EvidenceCorrelation.report(results)),100); b.append(",\"files\":[");
@@ -245,6 +296,9 @@ public final class EvidenceReport {
             first = false;
             b.append('{'); field(b, "name", r.name, 240); b.append(',');
             field(b, "assessment", assessment(r), 80); b.append(',');
+            field(b, "evidenceTier", ResultPresentation.confidence(r).name(),60);b.append(',');
+            field(b,"evidenceTierExplanation",ResultPresentation.confidenceExplanation(ResultPresentation.confidence(r)),350);b.append(',');
+            field(b, "coverageStatus", ResultPresentation.coverageLabel(r),60);b.append(',');
             field(b, "rulePackVersionAtScan", r.packVersion, 80); b.append(',');
             field(b, "format", r.format, 60); b.append(",\"sha256\":");
             if (hash(r).isEmpty()) b.append("null"); else quote(b, hash(r), 64);

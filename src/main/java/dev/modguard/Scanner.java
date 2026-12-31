@@ -31,6 +31,7 @@ public final class Scanner {
         public final String name; public String sha256="",format="JAR / ZIP",sourceKey="";
         public long bytes, inspectedBytes; public int entries,classes,archives,skipped,shortNames,hashedNames,opaquePayloads,logLines;
         public boolean incomplete, invalid;
+        private boolean topLevelOpaqueCombatReview;
         public final List<String> metadata=new ArrayList<>(), warnings=new ArrayList<>();
         public final List<ModIdentity> identities=new ArrayList<>();
         public final List<LogTimeline.ModIdentity> modIdentities=new ArrayList<>();
@@ -109,11 +110,10 @@ public final class Scanner {
                 r.finding("Hidden or packed code: review required",2,"Opaque resources coexist with code-loading or obfuscation indicators.");
                 r.warn("Opaque resources were not decoded or executed.");
             }
-            if(r.findings.containsKey("Hidden or packed code: review required")
-                    &&r.findings.containsKey("AutoClicker / attack automation")
-                    &&r.findings.containsKey("Integrity catalog: publisher filename differs")){
+            if(r.topLevelOpaqueCombatReview&&r.findings.containsKey("Integrity catalog: publisher filename differs")
+                    &&!r.findings.containsKey("Multiple independent archive review indicators")){
                 r.finding("Multiple independent archive review indicators",2,
-                    "Combat automation references coexist with opaque code and an identity or publisher-artifact discrepancy. Inspect the archive and compare provenance; no family or execution verdict.");
+                    "Top-level combat API invokes, opaque resource indicators and a publisher-artifact discrepancy coexist. Review origin and behavior; no family or execution verdict.");
             }
             return r;
         }catch(NoSuchAlgorithmException e){throw new AssertionError(e);}finally{if(temp!=null)temp.delete();}
@@ -123,6 +123,8 @@ public final class Scanner {
             r.archives++;
             Set<String> seen=new HashSet<>(); List<String> classHashes=new ArrayList<>(); FuzzyFingerprint.Accumulator fuzzy=new FuzzyFingerprint.Accumulator();BytecodeAnalysis.Accumulator calls=new BytecodeAnalysis.Accumulator();
             int[] clients=new int[Rules.CLIENTS.length];boolean[] anchor=new boolean[clients.length];String[] examples=new String[clients.length];
+            int localClasses=0,localObfuscated=0,localOpaque=0;
+            boolean combatRefAndInvoke=false;
             Enumeration<? extends ZipEntry> it=zip.entries();
             while(it.hasMoreElements()){
                 budget.check();ZipEntry e=it.nextElement();if(++r.entries>ENTRY_LIMIT){r.warn("Archive entry limit reached");return;}
@@ -139,7 +141,9 @@ public final class Scanner {
                 if(nested&&depth>=MAX_DEPTH){r.warn("Nested archive depth limit reached: "+path);r.skipped++;continue;}
                 try{
                     if(opaqueCandidate){
+                        int before=r.opaquePayloads;
                         inspectOpaque(zip,e,path,budget,r);
+                        localOpaque+=r.opaquePayloads-before;
                         continue;
                     }
                     int max=clazz?CLASS_LIMIT:nested?NESTED_LIMIT:META_LIMIT;
@@ -149,9 +153,18 @@ public final class Scanner {
                         String actual=c.name, expected=name.replaceFirst("^META-INF/versions/[0-9]+/","");
                         if(!expected.equals(actual+".class")){r.warn("Declared class name differs from entry path: "+path);r.skipped++;continue;}
                         String shortName=actual.substring(actual.lastIndexOf('/')+1);if(shortName.matches("[a-zA-Z]{1,2}([\\$][a-zA-Z0-9]{1,2})?"))r.shortNames++;else if(shortName.matches("(?i)[a-z]?[a-f0-9]{8,40}[a-z0-9]{0,4}"))r.hashedNames++;
+                        localClasses++;
+                        if(shortName.matches("[a-zA-Z]{1,2}([\\$][a-zA-Z0-9]{1,2})?")||shortName.matches("(?i)[a-z]?[a-f0-9]{8,40}[a-z0-9]{0,4}"))
+                            localObfuscated++;
                         calls.add(c);
                         for(int i=0;i<clients.length;i++)if(actual.startsWith(Rules.PREFIX[i])){clients[i]++;if(shortName.equals(Rules.ANCHOR[i])){anchor[i]=true;examples[i]=path;}else if(examples[i]==null)examples[i]=path;}
-                        for(Rules.Signal s:Rules.inspect(c))r.finding(s.category,s.strength,path+" — "+s.reason);
+                        for(Rules.Signal s:Rules.inspect(c)){
+                            r.finding(s.category,s.strength,path+" — "+s.reason);
+                            // A review-grade structural combat clue plus an actual attack invoke in that class.
+                            // Names alone and unrelated nested libraries cannot satisfy this leg.
+                            if(s.strength>=2&&(s.category.equals(Rules.CATEGORIES[0])||s.category.equals(Rules.CATEGORIES[2]))
+                                    &&BytecodeAnalysis.hasGameAttack(c))combatRefAndInvoke=true;
+                        }
                         for(Rules.Signal s:Capabilities.inspect(c))r.finding(s.category,s.strength,path+" — "+s.reason);
                     }else if(nested){
                         String nestedHash=sha(data);matchSample(r,nestedHash,path);matchPack(r,nestedHash,path);
@@ -164,12 +177,23 @@ public final class Scanner {
                 if(budget.left<=0){r.warn("Total decompression limit reached");break;}
             }
             matchClassSet(r,classHashes,prefix);
-            for(Rules.Signal sig:calls.matches())r.finding(sig.category,sig.strength,(prefix.isEmpty()?"Top-level archive":prefix)+" · "+sig.reason);
+            List<Rules.Signal> callFindings=calls.matches();
+            for(Rules.Signal sig:callFindings){
+                // Keep the concrete caller and called API first so long nested paths cannot truncate them.
+                r.finding(sig.category,sig.strength,sig.reason+" ["+(prefix.isEmpty()?"Top-level archive":clean(prefix,90))+"]");
+            }
+            boolean combat=combinationReview(localClasses,localObfuscated,localOpaque,combatRefAndInvoke||calls.combatRelated());
+            if(depth==0)r.topLevelOpaqueCombatReview=localOpaque>0&&(combatRefAndInvoke||calls.combatRelated());
+            if(combat)r.finding("Multiple independent archive review indicators",2,
+                    (prefix.isEmpty()?"Top-level archive":clean(prefix,90))+" — Combat API invocation/related references, high-entropy resources and widespread obfuscated class names coexist in this archive. Review independently; no family or runtime verdict.");
             if(calls.incomplete())r.warn("Bytecode call graph coverage incomplete (bounded or unsupported instructions).");
             for(FuzzyFingerprint.Match m:fuzzy.matches())
                 r.finding("Structural similarity — "+m.family,2,(prefix.isEmpty()?"Top-level archive":prefix)+" · "+m.evidence);
             for(int i=0;i<clients.length;i++)if(clients[i]>0)r.finding(Rules.CLIENTS[i],anchor[i]&&clients[i]>=2?3:2,examples[i]+" — definitions in namespace: "+clients[i]+(anchor[i]?"; main class found":"; main class not confirmed"));
         }
+    }
+    static boolean combinationReview(int classes,int obfuscated,int opaque,boolean combat){
+        return combat&&opaque>0&&classes>=8&&obfuscated*100L/classes>=55;
     }
     private static void validateCentralDirectory(File archive)throws IOException{
         // Reject unusually large/ZIP64 directories before ZipFile builds its index.

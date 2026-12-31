@@ -11,3 +11,14 @@ and library code can legitimately call these APIs. Findings are advisory.
 Bounded graph, class/method/instruction limits and malformed inputs are
 reported as incomplete. Tests cover harmless code, unused symbolic references,
 unconnected methods, direct chains and unsupported dispatch.
+
+## 0.9 evidence details
+
+Recorded invocation samples now identify the caller class/method, bytecode
+instruction offset and target API with a bounded explanation where parsed.
+A static invocation is not a trace of execution. Independent archive
+review signals combine locally observed code and structural indicators;
+ordinary APIs, naming, packed resources and provenance alone are not proof
+of cheating. Review the exact findings and separate coverage status.
+Invocation occurrence counts refer to retained representative evidence
+samples, not an instruction census or runtime frequency.

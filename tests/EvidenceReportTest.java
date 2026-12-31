@@ -66,6 +66,40 @@ public final class EvidenceReportTest {
         check(EvidenceReport.text(large,"v").contains("500 / 510") && EvidenceReport.json(large,"v").contains("\"reportTruncated\":true") &&
             !EvidenceReport.json(large,"v").contains("file509.jar"), "Bounded report and disclosed truncation");
         check(EvidenceReport.json(Collections.<Scanner.Result>emptyList(),"v").contains("\"files\":[]"), "Empty export");
+        check(json.contains("\"evidenceTier\":\"EXACT_REFERENCE_ARTIFACT\"")&&json.contains("\"coverageStatus\":\"Partial coverage\"")
+                &&json.contains("\"evidenceTierCounts\""),"structured evidence tier independent from coverage");
+        List<Scanner.Result> repeated=new ArrayList<>();
+        for(int i=0;i<51;i++){
+            Scanner.Result item=new Scanner.Result("private-log-name-"+i+".log");
+            item.format=i%2==0?"TEXT LOG":"GZIP LOG";
+            item.finding("Integrity check error",1,"raw log private fixture");
+            item.finding("Integrity check error",1,"raw log private fixture");
+            if(i%2==0)item.warn("limit");
+            repeated.add(item);
+        }
+        Scanner.Result informative=new Scanner.Result("normal.log");informative.format="TEXT LOG";informative.finding("Java agent at startup",0,"utility");
+        repeated.add(informative);
+        Scanner.Result invalidLog=new Scanner.Result("invalid.log");invalidLog.format="GZIP LOG";invalidLog.invalid=true;
+        invalidLog.finding("Integrity check error",2,"not reliably parsed");repeated.add(invalidLog);
+        Scanner.Result archive=new Scanner.Result("archive.jar");archive.finding("Integrity check error",2,"other source");repeated.add(archive);
+        LogFindingGroups.Summary grouped=LogFindingGroups.summarize(repeated);
+        check(grouped.logFiles==53&&grouped.reviewFiles==51&&grouped.reviewGroups==1&&grouped.partialFiles==26&&grouped.invalidFiles==1,
+                "51 repeated warnings grouped with accurate coverage, excludes archive findings");
+        LogFindingGroups.Group group=grouped.groups.get(0);
+        check(group.label.equals("Integrity check error")&&group.occurrences==102&&group.logFiles==51&&group.reviewFiles==51
+                &&group.tier().equals("LIMITED_SIGNAL"),"occurrence and log counts exact; repetition never raises level");
+        String groupedReport=LogFindingGroups.report(repeated),groupedJson=EvidenceReport.json(repeated,"v");
+        check(groupedReport.contains("not distinct events, sessions, cheats or players")&&!groupedReport.contains("private-log-name")
+                &&!groupedReport.contains("raw log private fixture"),"group report uses rule names and aggregate counts only");
+        check(groupedJson.contains("\"logFindingGroups\":{\"logFiles\":53,\"reviewLogFiles\":51")
+                &&groupedJson.contains("\"recordedOccurrences\":102,\"logFileResults\":51"),"structured grouped report preserves counts");
+        List<Scanner.Result> manyGroups=new ArrayList<>();
+        for(int i=0;i<75;i++){
+            Scanner.Result result=new Scanner.Result("fixture.log");result.format="TEXT LOG";result.finding("Rule "+i,1,"fixture");
+            manyGroups.add(result);
+        }
+        check(LogFindingGroups.summarize(manyGroups).exported().size()==64
+                &&EvidenceReport.json(manyGroups,"v").contains("\"ruleGroupsOmitted\":11"),"bounded export discloses omitted groups");
         if (args.length > 0) Files.write(Paths.get(args[0]), json.getBytes(StandardCharsets.UTF_8));
     }
 }

@@ -25,7 +25,7 @@ public final class MainActivity extends Activity {
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
     private final List<Scanner.Result> results=new ArrayList<>();
     private final AtomicBoolean cancelled=new AtomicBoolean();
-    private LinearLayout list,root;private TextView summary,reviewSummary,familySummary,status,folderState,packState;private final ScrollView[] pages=new ScrollView[3];private final Button[] tabs=new Button[3];private int currentPage=0,resultFilter=0;private Spinner filters;private ProgressBar progress;
+    private LinearLayout list,root;private TextView summary,reviewSummary,familySummary,logGroupSummary,status,folderState,packState;private final ScrollView[] pages=new ScrollView[3];private final Button[] tabs=new Button[3];private int currentPage=0,resultFilter=0;private Spinner filters;private ProgressBar progress;
     private Button pick,folder,export,cancel,packButton,reviewButton,coverageButton,historyButton,casesButton,openReview;private boolean running,packBusy;private volatile Thread scanThread;
     private CoverageAudit lastAudit;
     private FolderSnapshot lastSnapshot; private Map<String,String> lastSnapshotNames=Collections.emptyMap(); private String lastChangeDetails="";
@@ -68,12 +68,16 @@ public final class MainActivity extends Activity {
         evidencePanel.addView(label("Evidence overview  ›",14,TEXT,true));
         familySummary=label("Run a scan to compare selected archives, logs and configs.",12,SUB,false);top(evidencePanel,familySummary,5);top(review,evidencePanel,8);
         evidencePanel.setOnClickListener(v->{String detail=EvidenceCorrelation.report(new ArrayList<>(results));new AlertDialog.Builder(this).setTitle("Cross-source evidence").setView(scrollText(detail.isEmpty()?"No cross-source indicators recorded.":detail)).setPositiveButton("Close",null).show();});
+        LinearLayout logPanel=vertical();logPanel.setPadding(dp(12),dp(10),dp(12),dp(10));logPanel.setBackground(buttonBackground(SURFACE,8));logPanel.setClickable(true);logPanel.setFocusable(true);
+        logPanel.addView(label("Grouped log findings  ›",14,TEXT,true));
+        logGroupSummary=label("Run a scan to group repeated log observations.",12,SUB,false);top(logPanel,logGroupSummary,5);top(review,logPanel,8);
+        logPanel.setOnClickListener(v->new AlertDialog.Builder(this).setTitle("Grouped log findings").setView(scrollText(running?"Wait until the scan finishes.":LogFindingGroups.report(new ArrayList<>(results)))).setPositiveButton("Close",null).show());
         coverageButton=button("Coverage",SURFACE,TEXT);reviewButton=button("Full report",SURFACE,TEXT);export=button("Export",ACCENT,0xff101010);
         LinearLayout reviewActions=row();
         for(Button b2:new Button[]{coverageButton,reviewButton,export}){LinearLayout.LayoutParams lp=new LinearLayout.LayoutParams(0,dp(44),1);if(b2!=coverageButton)lp.leftMargin=dp(6);reviewActions.addView(b2,lp);b2.setEnabled(false);}
         top(review,reviewActions,8);coverageButton.setOnClickListener(v->showCoverage());reviewButton.setOnClickListener(v->reviewBatch());export.setOnClickListener(v->export());
         top(review,label("Show",12,SUB,true),14);
-        filters=new Spinner(this);ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,new String[]{"All files","Known matches / family","Needs review","Incomplete / unreadable","No indicators"});
+        filters=new Spinner(this);ArrayAdapter<String> adapter=new ArrayAdapter<>(this,android.R.layout.simple_spinner_item,new String[]{"All files","Known matches / family","Needs review","Incomplete / unreadable","No indicators","Log files","Review archives / configs"});
         adapter.setDropDownViewResource(android.R.layout.simple_spinner_dropdown_item);filters.setAdapter(adapter);filters.setBackground(bg(SURFACE,7));filters.setPadding(dp(10),0,dp(8),0);top(review,filters,5);
         list=vertical();top(review,list,6);renderResults();
         filters.setOnItemSelectedListener(new android.widget.AdapterView.OnItemSelectedListener(){public void onItemSelected(android.widget.AdapterView<?> p,View v,int pos,long id){resultFilter=pos;renderResults();}public void onNothingSelected(android.widget.AdapterView<?> p){}});
@@ -81,11 +85,11 @@ public final class MainActivity extends Activity {
 
         tools.addView(label("Review tools",23,TEXT,true));
         top(tools,label("Local records and offline rules",14,SUB,false),6);
-        historyButton=toolRow(tools,"Folder history","Compare selected folders with a saved snapshot.",()->showHistory());
+        historyButton=toolRow(tools,"Folder history","Compare last scan with previous inventory or saved baseline.",()->showHistory());
         casesButton=toolRow(tools,"Moderator cases","Consent checklist, saved reports and export.",()->showCases());
         packButton=toolRow(tools,"Detection rules","View or import a signed offline rule pack.",()->showPackDialog());
         packState=label("",12,SUB,false);top(tools,packState,6);refreshPackState();
-        toolRow(tools,"Evidence levels","How to interpret results without false accusations.",()->new AlertDialog.Builder(this).setTitle("Understand evidence").setMessage("Known artifact match: bytes match a known reference, possibly nested.\n\nStrong family indicators: recognizable signature, not exact bytes.\n\nNeeds review: weak or combined indicators.\n\nIncomplete analysis: not all supported data could be inspected.\n\nNo indicators: no recorded flags, not proof of safety.\n\nNo result alone proves cheating.").setPositiveButton("Close",null).show());
+        toolRow(tools,"Evidence levels","How to interpret results without false accusations.",()->new AlertDialog.Builder(this).setTitle("Understand evidence").setMessage("Exact reference artifact: bytes match a known reference, possibly nested.\n\nStrong identity evidence: recognizable signatures, not exact bytes.\n\nContextual review: independent or contextual indicators merit review. Limited signal: requires corroboration.\n\nCoverage is separate: incomplete analysis does not mean clean. Repeated logs do not increase evidence strength.\n\nNo recorded evidence is not proof of safety. No result alone proves cheating.").setPositiveButton("Close",null).show());
         toolRow(tools,"Privacy","No network or privileged access. What stays on device.",()->new AlertDialog.Builder(this).setTitle("Privacy").setMessage("Only selected files and authorized folders are read. HamSZa has no INTERNET permission, never runs scanned code, and does not upload data. Saved snapshots, cases and folders remain local. Reports can include file names and metadata; review before sharing.").setPositiveButton("Close",null).show());
 
         LinearLayout nav=row();String[] navLabels={"Scan","Results","Tools"};
@@ -320,7 +324,45 @@ public final class MainActivity extends Activity {
         try{identifier=uri.getAuthority()+":"+DocumentsContract.getDocumentId(uri);}catch(Exception ignored){}
         return FolderSnapshot.opaqueKey(secret,"file:"+identifier);
     }
-    private FolderSnapshot loadSnapshot(String scope){return FolderSnapshot.parse(snapshotPrefs().getString("scope_"+scope,null));}
+    private static final String BASELINE_PREFIX="scope_", RECENT_PREFIX="recent_";
+    private FolderSnapshot loadSnapshot(String prefix,String scope){
+        FolderSnapshot found=FolderSnapshot.parse(snapshotPrefs().getString(prefix+scope,null));
+        return found!=null&&scope.equals(found.scopeKey)?found:null;
+    }
+    private String namesKey(String prefix,String scope){return (BASELINE_PREFIX.equals(prefix)?"names_":"recent_names_")+scope;}
+    private String dateKey(String prefix,String scope){return (BASELINE_PREFIX.equals(prefix)?"date_":"recent_date_")+scope;}
+    private Map<String,String> loadNames(String prefix,String scope){
+        Map<String,String> names=new TreeMap<>();
+        try{
+            String raw=snapshotPrefs().getString(namesKey(prefix,scope),"{}");
+            if(raw.length()>500000)return names;
+            org.json.JSONObject json=new org.json.JSONObject(raw);Iterator<String> it=json.keys();
+            while(it.hasNext()&&names.size()<FolderSnapshot.MAX_ENTRIES){
+                String key=it.next();if(key.matches("[a-f0-9]{64}"))names.put(key,FolderSnapshot.safeDisplayName(json.optString(key)));
+            }
+        }catch(Exception ignored){}
+        return names;
+    }
+    private boolean persistSnapshot(String prefix,FolderSnapshot snapshot,Map<String,String> names){
+        if(!snapshot.fullyHashed())return false;
+        SharedPreferences prefs=snapshotPrefs();String key=prefix+snapshot.scopeKey;int count=0;
+        // Exact digest/opaque-scope records only; metadata keys do not consume scope slots.
+        for(String k:prefs.getAll().keySet())if(k.startsWith(prefix)&&k.substring(prefix.length()).matches("[a-f0-9]{64}"))count++;
+        if(count>=8&&!prefs.contains(key))return false;
+        Map<String,String> safe=new TreeMap<>();
+        for(Map.Entry<String,String> e:names.entrySet())if(e.getKey().matches("[a-f0-9]{64}")&&safe.size()<FolderSnapshot.MAX_ENTRIES)safe.put(e.getKey(),FolderSnapshot.safeDisplayName(e.getValue()));
+        return prefs.edit().putString(key,snapshot.serialize()).putString(namesKey(prefix,snapshot.scopeKey),new org.json.JSONObject(safe).toString())
+                .putLong(dateKey(prefix,snapshot.scopeKey),System.currentTimeMillis()).commit();
+    }
+    private String comparisonSection(String title,String prefix,FolderSnapshot previous,FolderSnapshot current){
+        String text=title+"\n"+FolderSnapshot.compare(previous,current).report();
+        if(previous!=null){
+            text+="Reference coverage: "+previous.inventoryCoverage();
+            long date=snapshotPrefs().getLong(dateKey(prefix,current.scopeKey),0);
+            if(date>0)text+="Reference captured: "+new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm",Locale.US).format(new Date(date))+"\n";
+        }
+        return text;
+    }
     private void startScanTrees(List<Uri> selected,List<Uri> trees){
         if(running||packBusy)return;
         final DetectionPack scanPack=activePack;scannedPackVersion=packVersion();
@@ -338,7 +380,9 @@ public final class MainActivity extends Activity {
                 Map<String,ScanOrder.Candidate<Uri>> discovered=new LinkedHashMap<>();
                 for(Uri u:selected)discovered.put(documentKey(u),new ScanOrder.Candidate<>(u,displayName(u),0,true));
                 if(!trees.isEmpty()){
-                    try{
+                    // Mixed direct selections are not the same folder scope; do not capture them as one.
+                    if(!selected.isEmpty())history="Folder comparisons are available for folder-only selections.";
+                    else try{
                         localKey=snapshotKey();List<String> treeKeys=new ArrayList<>();
                         for(Uri tree:trees)treeKeys.add(FolderSnapshot.opaqueKey(localKey,"tree:"+tree.toString()));
                         inventory=new FolderSnapshot.Builder(FolderSnapshot.scopeKey(treeKeys));
@@ -365,11 +409,18 @@ public final class MainActivity extends Activity {
                 }
                 List<ScanOrder.Candidate<Uri>> ordered=ScanOrder.ordered(discovered.values());
                 selected.clear();
+                // Inventory enumerated names even if the inspection budget excludes their content.
+                // A missing digest is unknown; it is not a missing file.
+                if(inventory!=null)for(ScanOrder.Candidate<Uri> item:ordered)try{
+                    if(!FolderPolicy.privateName(item.name)){
+                        String fk=snapshotFileKey(localKey,item.item);inventory.record(fk,null);
+                        if(snapshotNames.size()<FolderSnapshot.MAX_ENTRIES)snapshotNames.put(fk,FolderSnapshot.safeDisplayName(item.name));
+                    }
+                }catch(RuntimeException ex){enumerationIncomplete=true;}
                 for(int i=0;i<ordered.size();i++){
-                    if(i>=MAX_FILES){capped=true;enumerationIncomplete=true;audit.skip(CoverageAudit.Reason.FILE_LIMIT,ordered.get(i).name);continue;}
+                    if(i>=MAX_FILES){capped=true;audit.skip(CoverageAudit.Reason.FILE_LIMIT,ordered.get(i).name);continue;}
                     selected.add(ordered.get(i).item);
                 }
-                if(inventory!=null)for(Uri u:selected)try{inventory.record(snapshotFileKey(localKey,u),null);}catch(RuntimeException ex){enumerationIncomplete=true;}
                 for(int i=0;i<selected.size()&&!cancelled.get();i++){
                     Uri u=selected.get(i);String name=discovered.get(documentKey(u)).name;final int index=i+1,total=selected.size();
                     runOnUiThread(()->status.setText(index+" / "+total+"  ·  "+name));
@@ -381,7 +432,7 @@ public final class MainActivity extends Activity {
                         String key=keyFor(u);r=new Scanner(scanPack).scan(in,name,getCacheDir(),readBaseline(key));r.sourceKey=key;
                     }catch(InterruptedIOException ignored){cancelled.set(true);break;}catch(Exception e){r=new Scanner.Result(name);r.packVersion=scannedPackVersion;r.invalid=true;r.warn("Could not read selected file.");audit.skip(CoverageAudit.Reason.FILE_UNAVAILABLE,name);}
                     if(!FolderPolicy.privateName(name))audit.fileFinished(r.invalid,r.incomplete,name);
-                    if(inventory!=null)try{String fk=snapshotFileKey(localKey,u);inventory.record(fk,r.sha256);if(!FolderPolicy.privateName(name))snapshotNames.put(fk,Scanner.clean(name,140));}catch(RuntimeException ex){enumerationIncomplete=true;}
+                    if(inventory!=null&&!FolderPolicy.privateName(name))try{String fk=snapshotFileKey(localKey,u);inventory.record(fk,r.sha256);}catch(RuntimeException ex){enumerationIncomplete=true;}
                     final Scanner.Result result=r;runOnUiThread(()->{results.add(result);if(results.size()==1)list.removeAllViews();if(results.size()%10==0||results.size()==1)refresh();});
                 }
             }catch(Exception e){error="Scan could not finish. Check access and try again.";enumerationIncomplete=true;audit.skip(CoverageAudit.Reason.OTHER_ERROR,"");}
@@ -390,12 +441,16 @@ public final class MainActivity extends Activity {
                 FolderSnapshot snapshot=null;String details="";
                 if(inventory!=null)try{
                     snapshot=inventory.build(!stopped&&!enumerationIncomplete&&failure==null);
-                    FolderSnapshot previous=loadSnapshot(snapshot.scopeKey);history=FolderSnapshot.compare(previous,snapshot).report();
-                    if(previous!=null){
-                        long date=snapshotPrefs().getLong("date_"+snapshot.scopeKey,0);
-                        if(date>0)history+="Previous baseline saved: "+new java.text.SimpleDateFormat("yyyy-MM-dd HH:mm",Locale.US).format(new Date(date))+"\n";
-                        details=localChangeDetails(previous,snapshot,snapshotNames);
-                    }
+                    FolderSnapshot baseline=loadSnapshot(BASELINE_PREFIX,snapshot.scopeKey);
+                    FolderSnapshot previous=loadSnapshot(RECENT_PREFIX,snapshot.scopeKey);
+                    history=snapshot.inventoryCoverage()+"\n"+comparisonSection("PREVIOUS FULLY HASHED SCAN",RECENT_PREFIX,previous,snapshot)
+                            +"\n"+comparisonSection("SAVED BASELINE",BASELINE_PREFIX,baseline,snapshot);
+                    if(previous!=null)details="PREVIOUS SCAN (local names)\n"+FolderSnapshot.localChangeDetails(previous,snapshot,loadNames(RECENT_PREFIX,snapshot.scopeKey),snapshotNames);
+                    if(baseline!=null)details+=(details.isEmpty()?"":"\n")+"SAVED BASELINE (local names)\n"+FolderSnapshot.localChangeDetails(baseline,snapshot,loadNames(BASELINE_PREFIX,snapshot.scopeKey),snapshotNames);
+                    if(snapshot.fullyHashed()){
+                        if(!persistSnapshot(RECENT_PREFIX,snapshot,snapshotNames))history+="\nCould not retain this inventory for the next comparison. Existing references were not replaced.\n";
+                        else history+="\nThis fully hashed inventory is retained for the next comparison. Saved baseline unchanged.\n";
+                    }else history+="\nIncomplete enumeration or digests: previous fully hashed inventory and saved baseline preserved.\n";
                 }catch(RuntimeException e){history="Local snapshot comparison unavailable.";}
                 final FolderSnapshot finalSnapshot=snapshot;final String finalHistory=history,finalDetails=details;final CoverageAudit finished=audit.finish(stopped);
                 runOnUiThread(()->{lastAudit=finished;lastSnapshot=finalSnapshot;lastSnapshotNames=new TreeMap<>(snapshotNames);lastComparison=finalHistory;lastChangeDetails=finalDetails;running=false;progress.setVisibility(View.GONE);pick.setEnabled(true);folder.setEnabled(true);packButton.setEnabled(true);cancel.setEnabled(false);coverageButton.setEnabled(true);historyButton.setEnabled(true);casesButton.setEnabled(true);export.setEnabled(true);reviewButton.setEnabled(true);status.setText(failure!=null?"Error: "+failure:stopped?"Scan stopped":limit?"Scan finished (limit or access issue). See Coverage.":results.isEmpty()?"No supported files found":finished.incomplete()?"Scan finished with coverage gaps. See Coverage.":"Scan complete");refresh();renderResults();showPage(1);});
@@ -404,23 +459,30 @@ public final class MainActivity extends Activity {
     }
     private void refresh(){
         int[] n=ResultPresentation.totals(results);
-        String s=results.isEmpty()?"No files inspected":"Inspected "+results.size()+" files\n"+n[0]+" artifact matches  ·  "+n[1]+" family indicators\n"+n[2]+" need review  ·  "+n[3]+" no indicators\n"+n[4]+" incomplete / unreadable (may overlap)";
+        String s=results.isEmpty()?"No files inspected":"Inspected "+results.size()+" files\n"+n[0]+" artifact matches  ·  "+n[1]+" family indicators\n"+n[2]+" files need review  ·  "+n[3]+" no indicators\n"+n[4]+" incomplete / unreadable (may overlap)";
         summary.setText(s);reviewSummary.setText(s);if(familySummary!=null)familySummary.setText(running?"Collecting evidence; overview available after the scan.":results.isEmpty()?"Run a scan to compare selected archives, logs and configs.":EvidenceCorrelation.overview(results));
+        if(logGroupSummary!=null)logGroupSummary.setText(running?"Grouping observations after scan…":LogFindingGroups.overview(results));
         if(openReview!=null)openReview.setEnabled(!running&&lastAudit!=null);
     }
     private void renderResults(){
         if(list==null)return;list.removeAllViews();
-        for(Scanner.Result r:ResultPresentation.prioritized(results))if(ResultPresentation.visible(r,resultFilter))addResult(r);
+        for(Scanner.Result r:ResultPresentation.prioritized(results))if(visibleResult(r))addResult(r);
         if(list.getChildCount()==0)top(list,label(results.isEmpty()?"Results appear here after scanning.":"No files in this filter.",14,SUB,false),12);
     }
+    private boolean visibleResult(Scanner.Result r){
+        if(resultFilter==5)return ResultPresentation.isLog(r);
+        if(resultFilter==6)return !ResultPresentation.isLog(r)&&ResultPresentation.visible(r,2);
+        return ResultPresentation.visible(r,resultFilter);
+    }
     private void addResult(Scanner.Result r){
-        if(!ResultPresentation.visible(r,resultFilter))return;
+        if(!visibleResult(r))return;
         LinearLayout panel=vertical();panel.setPadding(dp(12),dp(10),dp(12),dp(10));panel.setBackground(buttonBackground(SURFACE,8));panel.setClickable(true);panel.setFocusable(true);
         ResultPresentation.Level level=ResultPresentation.level(r);
         int color=level==ResultPresentation.Level.REFERENCE?RED:level==ResultPresentation.Level.FAMILY||level==ResultPresentation.Level.REVIEW||level==ResultPresentation.Level.PARTIAL||level==ResultPresentation.Level.UNREADABLE?AMBER:SUB;
         panel.addView(label(r.name,15,TEXT,true));
-        top(panel,label(ResultPresentation.label(level)+(r.incomplete&&level!=ResultPresentation.Level.PARTIAL&&level!=ResultPresentation.Level.UNREADABLE?"  ·  partial coverage":""),12,color,true),4);
-        top(panel,label(ResultPresentation.explanation(level),12,SUB,false),4);
+        top(panel,label(ResultPresentation.confidenceLabel(r),12,color,true),4);
+        top(panel,label("Coverage: "+ResultPresentation.coverageLabel(r),12,SUB,false),3);
+        top(panel,label(ResultPresentation.confidenceExplanation(ResultPresentation.confidence(r)),12,SUB,false),4);
         top(panel,label((r.format.contains("LOG")?r.logLines+" lines":r.format.contains("CONFIG")?"Config":r.classes+" classes")+"  ·  "+r.findings.size()+" findings  ›",12,SUB,false),5);
         top(list,panel,7);panel.setOnClickListener(v->detail(r));
     }
@@ -478,33 +540,28 @@ public final class MainActivity extends Activity {
         if(lastAudit==null||running)return;
         new AlertDialog.Builder(this).setTitle("Scan coverage").setView(scrollText(lastAudit.text())).setPositiveButton("Close",null).show();
     }
-    private String localChangeDetails(FolderSnapshot previous,FolderSnapshot current,Map<String,String> names){
-        org.json.JSONObject oldNames;
-        try{oldNames=new org.json.JSONObject(snapshotPrefs().getString("names_"+current.scopeKey,"{}"));}catch(Exception ex){oldNames=new org.json.JSONObject();}
-        StringBuilder text=new StringBuilder();int count=0;
-        for(Map.Entry<String,String> e:FolderSnapshot.changedItems(previous,current).entrySet()){
-            if(count++>=200){text.append("Additional local change details omitted.\n");break;}
-            String name=names.containsKey(e.getKey())?names.get(e.getKey()):oldNames.optString(e.getKey(),"Unnamed selected file");
-            text.append(e.getValue()).append(": ").append(Scanner.clean(name,140)).append(" · ").append(e.getKey().substring(0,6)).append('\n');
-        }
-        return count==0?"No changed items recorded.":text.toString();
-    }
     private void showHistory(){
         if(running||packBusy)return;
         final FolderSnapshot current=lastSnapshot;
-        AlertDialog.Builder dlg=new AlertDialog.Builder(this).setTitle("Folder history").setView(scrollText(lastComparison+(lastChangeDetails.isEmpty()?"":"\nLOCAL FILE CHANGES (not exported)\n"+lastChangeDetails)+"\nSaved snapshots retain local opaque IDs, display names and SHA-256. Use the same folder selection for comparison. Names are saved only locally and excluded from exported comparison summaries. No raw file contents are stored. Up to eight saved folder scopes."));
-        if(current!=null&&current.complete)dlg.setPositiveButton("Save snapshot",(d,w)->{
-            new AlertDialog.Builder(this).setTitle("Save current folder snapshot?").setMessage("This replaces the previous saved snapshot for exactly this folder selection. Missing or changed files are not proof of cheating.").setPositiveButton("Save",(q,z)->{
+        AlertDialog.Builder dlg=new AlertDialog.Builder(this).setTitle("Folder history").setView(scrollText(lastComparison
+                +(lastChangeDetails.isEmpty()?"":"\nLOCAL FILE CHANGES (not exported)\n"+lastChangeDetails)
+                +"\nThe previous fully hashed inventory is retained automatically after a folder-only scan. A saved baseline is separate and changes only when you confirm. "
+                +"Partial enumeration or unreadable files cannot replace either reference. SHA-256 comparison is separate from content analysis and never proves a player clean. "
+                +"Up to eight scopes per reference type. Local display names and opaque IDs are excluded from exported comparison summaries."));
+        if(current!=null&&current.fullyHashed())dlg.setPositiveButton("Save baseline",(d,w)->{
+            new AlertDialog.Builder(this).setTitle("Save current folder baseline?").setMessage("This replaces the manually saved baseline for exactly this folder selection. The automatic previous-inventory reference is separate. Missing or changed files are not proof of cheating.").setPositiveButton("Save",(q,z)->{
                 try{
-                    int count=0;for(String k:snapshotPrefs().getAll().keySet())if(k.startsWith("scope_"))count++;
-                    String key="scope_"+current.scopeKey;
-                    if(count>=8&&!snapshotPrefs().contains(key)){status.setText("Snapshot limit reached. Clear old snapshots before adding a new scope.");return;}
-                    if(!snapshotPrefs().edit().putString(key,current.serialize()).putString("names_"+current.scopeKey,new org.json.JSONObject(lastSnapshotNames).toString()).putLong("date_"+current.scopeKey,System.currentTimeMillis()).commit())throw new IOException("Save failed");
-                    status.setText("Folder snapshot saved. Scan the same folders again to compare.");
-                }catch(Exception ex){status.setText("Could not save folder snapshot.");}
+                    if(!persistSnapshot(BASELINE_PREFIX,current,lastSnapshotNames))throw new IOException("Save failed or scope limit reached");
+                    status.setText("Folder baseline saved. Scan the same folders again to compare.");
+                }catch(Exception ex){status.setText("Could not save folder baseline. Check the eight-scope limit.");}
             }).setNegativeButton("Cancel",null).show();
         });
-        dlg.setNeutralButton("Clear saved",(d,w)->new AlertDialog.Builder(this).setTitle("Remove all saved folder snapshots?").setMessage("This removes comparison baselines only, not any game files or moderator cases.").setPositiveButton("Remove",(q,z)->{SharedPreferences.Editor edit=snapshotPrefs().edit();for(String k:snapshotPrefs().getAll().keySet())if(k.startsWith("scope_")||k.startsWith("names_")||k.startsWith("date_"))edit.remove(k);if(edit.commit()){lastComparison="Saved snapshots cleared. Scan the same folders to create a new baseline.";lastChangeDetails="";status.setText("Saved snapshots removed.");}else status.setText("Could not remove saved snapshots.");}).setNegativeButton("Cancel",null).show());
+        dlg.setNeutralButton("Clear history",(d,w)->new AlertDialog.Builder(this).setTitle("Remove all folder comparisons?").setMessage("This removes saved baselines and previous-scan inventories only, not any game files or moderator cases.").setPositiveButton("Remove",(q,z)->{
+            SharedPreferences.Editor edit=snapshotPrefs().edit();
+            for(String k:snapshotPrefs().getAll().keySet())if(k.startsWith("scope_")||k.startsWith("names_")||k.startsWith("date_")||k.startsWith("recent_"))edit.remove(k);
+            if(edit.commit()){lastComparison="Folder history cleared. Scan the same folders to compare again.";lastChangeDetails="";status.setText("Folder history removed.");}
+            else status.setText("Could not remove folder history.");
+        }).setNegativeButton("Cancel",null).show());
         dlg.setNegativeButton("Close",null).show();
     }
     private CaseStore cases(){return new CaseStore(new File(getFilesDir(),"moderator-cases"));}

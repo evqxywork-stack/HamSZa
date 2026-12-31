@@ -54,6 +54,30 @@ public final class FolderSnapshotTest {
         Map<String,String> changes=FolderSnapshot.changedItems(old,now);
         check(changes.size()==c.added+c.removed+c.changed+c.unknown&&changes.containsValue("Changed")&&changes.containsValue("Added"),"local item details match aggregate counts");
         check(!FolderSnapshot.changedItems(old,build(false,"one/mod.jar",B)).containsValue("Removed from selection"),"local details do not claim removals on incomplete coverage");
+        check(!old.fullyHashed()&&old.hashedCount()==3&&now.fullyHashed(),"complete enumeration is not complete hashing");
+        check(now.fullyHashed()&&now.hashedCount()==now.size()&&!currentPartial.currentComplete,"all SHA-256 digests are needed for a reference");
+        check(!cap.fullyHashed()&&cap.hashedCount()==cap.size(),"truncated inventory cannot become a reference even with all retained digests");
+        check(empty.fullyHashed(),"enumerated empty folder is a valid, explicit inventory");
+        FolderSnapshot budgeted=build(true,"one/mod.jar",null,"two/mod.jar",A,"added",null,"removed",A);
+        FolderSnapshot.Comparison budgetDiff=FolderSnapshot.compare(old,budgeted);
+        check(budgetDiff.added==1&&budgetDiff.removed==1&&budgetDiff.changed==0&&budgetDiff.unknown==1&&!budgeted.fullyHashed(),"inspection-budget skipped digests stay unknown without erasing enumerated paths");
+        Map<String,String> beforeNames=new HashMap<>(),afterNames=new HashMap<>();
+        beforeNames.put(key("removed"),"content://private/DO_NOT_EXPORT");
+        beforeNames.put(key("one/mod.jar"),"old-name.jar");
+        afterNames.put(key("one/mod.jar"),"new-name.jar");
+        afterNames.put(key("added"),"safe-name.jar");
+        afterNames.put(key("unreadable"),"line\nfeed.jar");
+        String detail=FolderSnapshot.localChangeDetails(old,now,beforeNames,afterNames);
+        check(detail.contains("Changed (1)")&&detail.contains("Added (1)")&&detail.contains("Removed from selection (1)")&&detail.contains("Unknown (1)")
+            &&detail.contains("new-name.jar")&&detail.contains("safe-name.jar"),"local comparison groups new, changed, removed and unknown names");
+        check(detail.contains("Unnamed selected file")&&!detail.contains("DO_NOT_EXPORT")&&!detail.contains("old-name.jar")&&detail.contains("linefeed.jar"),
+            "local names strip unsafe paths and controls, current name preferred");
+        check(!c.report().contains("safe-name.jar")&&!c.report().contains("linefeed.jar")&&!c.report().contains("new-name.jar"),"export remains aggregate-only");
+        // Even a large local list obeys the display limit without hiding the aggregate count.
+        FolderSnapshot.Builder manyBuilder=b();Map<String,String> manyNames=new HashMap<>();
+        for(int i=0;i<250;i++){String k=key("added/"+i);manyBuilder.record(k,A);manyNames.put(k,"file"+i+".jar");}
+        String limited=FolderSnapshot.localChangeDetails(empty,manyBuilder.build(true),Collections.emptyMap(),manyNames);
+        check(limited.contains("Added (250)")&&limited.contains("50 additional local change details omitted"),"local rows bounded and omissions explicit");
         System.out.println("TOTAL "+passes+" PASS");
     }
 }

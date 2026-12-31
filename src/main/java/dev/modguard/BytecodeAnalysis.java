@@ -54,7 +54,7 @@ final class BytecodeAnalysis {
                 size=op==185?5:3;
                 int index=u2(code,p+1);ClassFile.Ref target=ref(index,tag,a,b,utf);if(op==182&&tag[index]!=10||op==185&&tag[index]!=11)throw new IOException("Invalid invocation tag");
                 if(op==185&&(u(code,p+3)==0||u(code,p+4)!=0))throw new IOException("Invalid invokeinterface");
-                if(calls.size()<cap)calls.add(new ClassFile.Call(target,op));else complete=false;
+                if(calls.size()<cap)calls.add(new ClassFile.Call(target,op,p));else complete=false;
             }else if(op==186){
                 // Dynamic dispatch/bootstrap targets cannot be resolved by this analysis.
                 int idx=u2(code,p+1);
@@ -84,11 +84,44 @@ final class BytecodeAnalysis {
         if(lo.startsWith("net/minecraft/")){
             String method=n.toLowerCase(Locale.ROOT);
             if(method.equals("attackentity")||method.equals("method_2918")||lo.contains("gamemode")&&method.equals("attack"))return GAME_ATTACK;
-            if(method.equals("setyaw")||method.equals("setpitch")||method.equals("setyrot")||method.equals("setxrot"))return GAME_ROTATION;
+            if(method.equals("setyaw")||method.equals("setpitch")||method.equals("setyrot")||method.equals("setxrot")||method.equals("method_36456")||method.equals("method_36457"))return GAME_ROTATION;
+            if((lo.endsWith("/keybinding")||lo.endsWith("/keymapping"))&&(method.equals("setpressed")||method.equals("setdown")||method.equals("click"))||lo.equals("net/minecraft/class_304")&&method.equals("method_23481"))return INPUT;
             if(method.equals("setvelocity")||method.equals("setdeltamovement"))return GAME_MOVEMENT;
             if(method.equals("sendpacket")||lo.contains("connection")&&method.equals("send"))return GAME_NETWORK;
         }
         return 0;
+    }
+    static boolean hasGameAttack(ClassFile c){
+        for(ClassFile.Method m:c.methods)for(ClassFile.Call call:m.calls)if(flags(call.target)==GAME_ATTACK)return true;
+        return false;
+    }
+    private static final int[] MASKS={HTTP,DEFINE,PROCESS,FILES,NATIVE,REFLECT,SESSION,INPUT,GAME_ATTACK,GAME_ROTATION,GAME_MOVEMENT,GAME_NETWORK};
+    private static final String[] NAMES={"HTTP API","Class definition","Process launch","File API","Native loading","Reflection","Game session API","Input control","Game attack API","Game rotation API","Game movement API","Game packet API"};
+    private static final String[] WHY={"network request API","runtime class-definition API","process startup API","file operation API","native library loading API","reflection API","game session API","input-control API","game attack API","player rotation API","movement API","packet API"};
+    private static final int[] COMBINATIONS={HTTP|DEFINE,HTTP|SESSION,HTTP|PROCESS|FILES,GAME_ATTACK|GAME_ROTATION,GAME_ATTACK|INPUT};
+    private static final String[] COMBINATION_LABELS={"HTTP + class definition","HTTP + game session API","HTTP + files + processes","Game attack + rotation","Game attack + input"};
+    /** Render only JVM symbols, not string constants or operand values, and visibly clip extreme lengths. */
+    private static String symbol(String s,int limit){
+        StringBuilder safe=new StringBuilder(Math.min(s.length(),limit));
+        int n=Math.min(s.length(),limit);
+        for(int i=0;i<n;i++){
+            char ch=s.charAt(i);
+            safe.append(ch>=33&&ch<=126?ch:'_');
+        }
+        if(s.length()>limit&&limit>=3){safe.setLength(limit-3);safe.append("...");}
+        return safe.toString();
+    }
+    private static String methodSite(String owner,String name,String desc){
+        return symbol(owner,106)+"."+symbol(name,28)+symbol(desc,24);
+    }
+    private static String callSite(ClassFile c,ClassFile.Method m,ClassFile.Call call,String why){
+        return methodSite(c.name,m.name,m.descriptor)+(call.offset>=0?" @bytecode "+call.offset:"")+" -> "+
+                symbol(call.target.owner,53)+"."+symbol(call.target.name,25)+symbol(call.target.descriptor,24)+
+                " ("+why+"); static, not executed here.";
+    }
+    private static String methodSite(String key){
+        int a=key.indexOf(0),b=key.indexOf(0,a+1);
+        return methodSite(key.substring(0,a),key.substring(a+1,b),key.substring(b+1));
     }
     private static final class Node{
         int flags;
@@ -99,8 +132,11 @@ final class BytecodeAnalysis {
         static final int MAX_NODES=20000,MAX_EDGES=100000;
         private final Map<String,Node> nodes=new HashMap<>();
         private int totalFlags,edges;
+        private final List<SortedSet<String>> examples=new ArrayList<>();
+        private boolean combatRelated;
         private long retainedKeyChars;
         private boolean incomplete;
+        Accumulator(){for(int ignored:MASKS)examples.add(new TreeSet<String>());}
         void add(ClassFile c){
             incomplete|=c.bytecodeIncomplete;
             for(ClassFile.Method m:c.methods){
@@ -111,6 +147,13 @@ final class BytecodeAnalysis {
                 if(nodes.containsKey(id)){incomplete=true;continue;}
                 for(ClassFile.Call call:m.calls){
                     int f=flags(call.target);node.flags|=f;totalFlags|=f;
+                    if(f!=0){
+                        for(int i=0;i<MASKS.length;i++)if((f&MASKS[i])!=0){
+                            SortedSet<String> sites=examples.get(i);
+                            // A small deterministic sample of call sites per API, not an unbounded opcode log.
+                            if(sites.size()<3)sites.add(callSite(c,m,call,WHY[i]));
+                        }
+                    }
                     // Exact direct call instructions only, no guesses about virtual dispatch.
                     if(f==0&&(call.opcode==184||call.opcode==183)){
                         if(edges>=MAX_EDGES||call.target.owner.length()+call.target.name.length()+call.target.descriptor.length()>1024||retainedKeyChars>4_000_000L){incomplete=true;continue;}
@@ -122,14 +165,12 @@ final class BytecodeAnalysis {
             }
         }
         boolean incomplete(){return incomplete;}
+        // Read after matches() has calculated the bounded graph correlation.
+        boolean combatRelated(){return combatRelated;}
         List<Rules.Signal> matches(){
             List<Rules.Signal> result=new ArrayList<>();
-            int[] masks={HTTP,DEFINE,PROCESS,FILES,NATIVE,REFLECT,SESSION,INPUT,GAME_ATTACK,GAME_ROTATION,GAME_MOVEMENT,GAME_NETWORK};
-            String[] names={"HTTP API","Class definition","Process launch","File API","Native loading","Reflection","Game session API","Input control","Game attack API","Game rotation API","Game movement API","Game packet API"};
-            for(int i=0;i<masks.length;i++)if((totalFlags&masks[i])!=0)
-                result.add(new Rules.Signal("Bytecode invocation: "+names[i],"Actual invoke instruction targeting this API was found; execution and provenance are unknown.",0));
-            int[] combinations={HTTP|DEFINE,HTTP|SESSION,HTTP|PROCESS|FILES,GAME_ATTACK|GAME_ROTATION};
-            String[] labels={"HTTP + class definition","HTTP + game session API","HTTP + files + processes","Game attack + rotation"};
+            for(int i=0;i<MASKS.length;i++)if((totalFlags&MASKS[i])!=0)
+                for(String site:examples.get(i))result.add(new Rules.Signal("Bytecode invocation: "+NAMES[i],site,0));
             // Synchronous rounds: independent, deterministic reachability up to two direct call edges.
             Map<String,Integer> one=new HashMap<>();
             for(Map.Entry<String,Node> e:nodes.entrySet()){
@@ -137,20 +178,25 @@ final class BytecodeAnalysis {
                 for(String t:e.getValue().targets){Node n=nodes.get(t);if(n!=null)f|=n.flags;}
                 one.put(e.getKey(),f);
             }
-            boolean[] direct=new boolean[combinations.length],related=new boolean[combinations.length];
+            String[] direct=new String[COMBINATIONS.length],related=new String[COMBINATIONS.length];
+            combatRelated=false;
             for(Map.Entry<String,Node> e:nodes.entrySet()){
                 int f=e.getValue().flags,reach=one.get(e.getKey());
                 for(String t:e.getValue().targets){Integer n=one.get(t);if(n!=null)reach|=n;}
-                for(int i=0;i<combinations.length;i++){
-                    int mask=combinations[i];
-                    direct[i]|=(f&mask)==mask;
-                    related[i]|=(reach&mask)==mask;
+                for(int i=0;i<COMBINATIONS.length;i++){
+                    int mask=COMBINATIONS[i];
+                    String method=e.getKey();
+                    if((f&mask)==mask&&(direct[i]==null||method.compareTo(direct[i])<0))direct[i]=method;
+                    if((reach&mask)==mask&&(related[i]==null||method.compareTo(related[i])<0))related[i]=method;
                 }
             }
-            for(int i=0;i<related.length;i++)if(related[i])
-                result.add(new Rules.Signal("Bytecode correlation: "+labels[i],
-                        (direct[i]?"Invoke instructions coexist in one method.":"Invoke instructions are connected within two direct intra-archive call edges.")+
-                        " Static correlation only: no data flow, execution, or misconduct established.",i==3?1:2));
+            for(int i=0;i<related.length;i++)if(related[i]!=null){
+                combatRelated|=i>=3;
+                String at=direct[i]!=null?direct[i]:related[i];
+                result.add(new Rules.Signal("Bytecode correlation: "+COMBINATION_LABELS[i],methodSite(at)+" — "+
+                        (direct[i]!=null?"API invokes in this method.":"Related API invokes within two direct intra-archive calls.")+
+                        " Static only; no data flow or execution established.",i>=3?1:2));
+            }
             return result;
         }
     }

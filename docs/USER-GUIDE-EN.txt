@@ -1,4 +1,4 @@
-HamSZa 0.8.1 | STAFF CHECKING GUIDE
+HamSZa 0.9 | STAFF CHECKING GUIDE
 Read-only, offline review of Minecraft Java files on Android.
 
 1. PREPARE THE CHECK
@@ -17,7 +17,7 @@ Open Scan > Select folders > Scan once. Select the game folder or exported copy.
 When the scan finishes, open Results > Coverage. Check inaccessible, skipped, incomplete and unreadable files. If a folder limit is reached, scan its relevant subfolders separately. Do not assume the whole phone or installation was checked.
 
 3. INTERPRET THE RESULTS
-Tap a file or Evidence overview to see the actual reason, rather than relying on a color or label.
+Tap a file or Evidence overview to see the actual reason, rather than relying on a color or label. For bytecode observations, read the invoking class/method, instruction offset (where available), target and explanation. A static instruction is not proof of execution. Coverage is shown separately from evidence strength.
 
 Known artifact match: bytes match a known cheat-client reference; this may refer to a nested archive. Strong evidence of file presence, not use.
 
@@ -30,7 +30,7 @@ Incomplete / unreadable: some content was not analyzed. Rescan an accessible cop
 No indicators found: nothing was identified in the inspected content. It does not prove the player is clean.
 
 4. MAKE A FAIR DECISION
-In an initial manual test involving Orchard, the developer estimated roughly 80% confidence for a meaningful cheat-related match. This is an informal observation, not a measured detection rate or an 80% probability for every alert.
+Evidence levels describe the type and corroboration of observations, not the probability that a player cheated. No measured population-wide detection rate is available.
 
 Treat a meaningful match as a reason to investigate, not conclusive proof. Correlate a specific detected feature with independently reviewable gameplay footage or server evidence, the player, relevant time and game version.
 
@@ -39,11 +39,11 @@ Example: a recorded suspicious aiming sequence plus credible evidence relating t
 Logs can record previous discoveries or failed loads; they do not prove that the matched file ran during the match. Do not ban solely on HamSZa findings or an unverified impression.
 
 5. SAVE THE REVIEW
-Use Results > Full report or Export (TXT/JSON). Tools > Moderator cases lets you save a local case and mark the checklist. Include the relevant gameplay evidence, exact finding, coverage gaps and reason for your decision. Review the report for personal data before sharing it with authorized staff.
+Use Results > Full report or Export (TXT/JSON). Repeated warning categories in many logs are grouped; the per-file records remain available. Treat group counts as observations, not counts of cheats or users. Tools > Moderator cases lets you save a local case and mark the checklist. Include the relevant gameplay evidence, exact finding, coverage gaps and reason for your decision. Review the report for personal data before sharing it with authorized staff.
 
-Optional: Tools > Folder history compares later scans of the same selected folders with a saved snapshot. A change or missing file is not proof of tampering.
+Optional: Tools > Folder history compares later scans of the same selected folders. Compare the previous fully hashed scan or explicitly save a pinned baseline. A change or missing file is not proof of tampering, and incomplete coverage cannot establish a disappearance.
 
-0.8.1 scanning coverage: folder scans discover supported candidates before
+Current scanning coverage: folder scans discover supported candidates before
 applying the 500-file inspection budget; JARs and ZIPs are prioritized,
 then current/plain logs, configs and compressed historical logs. Up to
 12,000 directory entries and depth 12 are enumerated. Check Coverage for
