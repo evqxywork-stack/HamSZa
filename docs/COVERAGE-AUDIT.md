@@ -54,3 +54,13 @@ finish(wasCancelled). Subsequent writes are ignored.
 The audit is exported as a plain-text section and a bounded structured JSON
 object. Neither is proof of cheat use, absence of cheats, nor grounds for an
 automatic ban.
+
+## 0.8 candidate planning
+All discovered supported candidates are counted before applying a 500-file
+inspection limit (12,000 visited entries; depth 12). Direct selections are
+preferred; folder files are ordered by type, newest first within a type:
+JAR, ZIP, current/plain logs, configs, compressed history. The traversal
+gives selected roots and relevant subdirectories priority. Every discovered
+candidate omitted by the inspection budget remains unscanned in Coverage.
+The report summarizes the whole scan and displays higher-evidence files first.
+Limits do not guarantee access or complete inspection of individual files.

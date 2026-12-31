@@ -37,7 +37,10 @@ public final class ConfigScannerTest {
             rejected("client.json","{\"aimAssist\":true,}");
             rejected("client.json","{\"aimAssist\":true,\"invalid\":01}");
             rejected("client.json","{\"aimAssist\":true,\"invalid\":\"\\x\"}");
-            rejected("client.json5","{aimAssist:true}");
+            correct("client.json5","{aimAssist:true, /* comment */ triggerbot:false,}",1);
+            correct("client.json5","{modules:[{name:'KillAura',enabled:true,},], // comment\n ordinary:true}",1);
+            rejected("client.json5","{aimAssist:true, aimAssist:false}");
+            rejected("client.json5","{aimAssist:true /* bad comment}");
             StringBuilder deep=new StringBuilder();for(int i=0;i<45;i++)deep.append("[");deep.append("true");for(int i=0;i<45;i++)deep.append("]");
             rejected("client.json",deep.toString());
 

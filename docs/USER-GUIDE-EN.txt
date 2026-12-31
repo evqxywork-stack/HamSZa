@@ -1,4 +1,4 @@
-HamSZa 0.7 | STAFF CHECKING GUIDE
+HamSZa 0.8.1 | STAFF CHECKING GUIDE
 Read-only, offline review of Minecraft Java files on Android.
 
 1. PREPARE THE CHECK
@@ -42,3 +42,12 @@ Logs can record previous discoveries or failed loads; they do not prove that the
 Use Results > Full report or Export (TXT/JSON). Tools > Moderator cases lets you save a local case and mark the checklist. Include the relevant gameplay evidence, exact finding, coverage gaps and reason for your decision. Review the report for personal data before sharing it with authorized staff.
 
 Optional: Tools > Folder history compares later scans of the same selected folders with a saved snapshot. A change or missing file is not proof of tampering.
+
+0.8.1 scanning coverage: folder scans discover supported candidates before
+applying the 500-file inspection budget; JARs and ZIPs are prioritized,
+then current/plain logs, configs and compressed historical logs. Up to
+12,000 directory entries and depth 12 are enumerated. Check Coverage for
+uninspected candidates. Review findings are prioritized in the report.
+A publisher filename mismatch is review-only evidence. Exact declared
+ID/version occurrences in multiple logs are grouped; unrecognized or
+renamed IDs alone do not constitute a cheat signature.

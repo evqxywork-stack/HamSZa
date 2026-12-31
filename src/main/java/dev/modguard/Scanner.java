@@ -96,9 +96,10 @@ public final class Scanner {
             Budget budget=new Budget();
             try{archive(temp,"",0,budget,r,cache);}catch(InterruptedIOException e){throw e;}catch(IOException|RuntimeException e){if(r.archives==0)r.invalid=true;r.warn("Cannot read archive: "+e.getMessage());}
             r.inspectedBytes=TOTAL_LIMIT-budget.left;
-            for(IntegrityCatalog.Match m:IntegrityCatalog.compare(r.sha256,r.identities))
+            for(IntegrityCatalog.Match m:IntegrityCatalog.compare(r.sha256,r.identities,r.name))
                 r.finding(m.key,m.strength,m.evidence);
             for(ModIdentity id:r.identities){
+
                 LogTimeline.ModIdentity logId=LogTimeline.ModIdentity.create(id.id,id.version);
                 if(logId!=null)r.modIdentities.add(logId);
             }
@@ -107,6 +108,12 @@ public final class Scanner {
             if(r.opaquePayloads>0&&(r.findings.containsKey("Dynamic code loading")||r.findings.containsKey("Reflection and class-loader access")||r.findings.containsKey("Possible obfuscation"))){
                 r.finding("Hidden or packed code: review required",2,"Opaque resources coexist with code-loading or obfuscation indicators.");
                 r.warn("Opaque resources were not decoded or executed.");
+            }
+            if(r.findings.containsKey("Hidden or packed code: review required")
+                    &&r.findings.containsKey("AutoClicker / attack automation")
+                    &&r.findings.containsKey("Integrity catalog: publisher filename differs")){
+                r.finding("Multiple independent archive review indicators",2,
+                    "Combat automation references coexist with opaque code and an identity or publisher-artifact discrepancy. Inspect the archive and compare provenance; no family or execution verdict.");
             }
             return r;
         }catch(NoSuchAlgorithmException e){throw new AssertionError(e);}finally{if(temp!=null)temp.delete();}

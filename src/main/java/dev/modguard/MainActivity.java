@@ -261,33 +261,42 @@ public final class MainActivity extends Activity {
         if(request==REPORT){Uri uri=data.getData();String report=pendingReport;pendingReport=null;if(uri!=null&&report!=null)worker.execute(()->{try(OutputStream o=getContentResolver().openOutputStream(uri,"wt")){if(o==null)throw new IOException();o.write(report.getBytes(StandardCharsets.UTF_8));runOnUiThread(()->Toast.makeText(this,"Report saved",Toast.LENGTH_SHORT).show());}catch(Exception e){runOnUiThread(()->Toast.makeText(this,"Could not save report",Toast.LENGTH_LONG).show());}});return;}
         if(request==PACK&&data.getData()!=null){importPack(data.getData());return;}
         if(running||packBusy)return;List<Uri> uris=new ArrayList<>();
-        if(request==PICK){selectionCapped=data.getClipData()!=null&&data.getClipData().getItemCount()>MAX_FILES;if(data.getClipData()!=null){for(int j=0;j<data.getClipData().getItemCount()&&j<100;j++){Uri u=data.getClipData().getItemAt(j).getUri();if(u!=null&&!uris.contains(u))uris.add(u);}}else if(data.getData()!=null)uris.add(data.getData());startScan(uris,null);}
+        if(request==PICK){selectionCapped=data.getClipData()!=null&&data.getClipData().getItemCount()>MAX_VISITED;if(data.getClipData()!=null){for(int j=0;j<data.getClipData().getItemCount()&&j<MAX_VISITED;j++){Uri u=data.getClipData().getItemAt(j).getUri();if(u!=null&&!uris.contains(u))uris.add(u);}}else if(data.getData()!=null)uris.add(data.getData());startScan(uris,null);}
         else if(request==TREE&&data.getData()!=null)startScan(uris,data.getData());
         else if(request==ADD_TREE&&data.getData()!=null){rememberFolder(data.getData(),data.getFlags());showFolders();}
     }
-    private void collect(Uri tree,String id,String logicalPath,List<Uri> out,int depth,int[] visited,Set<String> seen,CoverageAudit audit) throws Exception{
-        if(depth>FolderPolicy.MAX_DEPTH){visited[1]=1;audit.skip(CoverageAudit.Reason.DEPTH_LIMIT,logicalPath);return;}
+    private static final class ScanDirectory {
+        final Uri tree;final String id,path;final int depth,priority;
+        ScanDirectory(Uri tree,String id,String path,int depth,int priority){this.tree=tree;this.id=id;this.path=path;this.depth=depth;this.priority=priority;}
+    }
+    private String documentKey(Uri uri){
+        try{return uri.getAuthority()+":"+DocumentsContract.getDocumentId(uri);}catch(Exception ex){return uri.toString();}
+    }
+    private void collect(ScanDirectory dir,Map<String,ScanOrder.Candidate<Uri>> out,Queue<ScanDirectory> pending,int[] visited,Set<String> seen,CoverageAudit audit) throws Exception{
+        if(dir.depth>FolderPolicy.MAX_DEPTH){visited[1]=1;audit.skip(CoverageAudit.Reason.DEPTH_LIMIT,dir.path);return;}
         if(cancelled.get())return;
-        if(out.size()>=MAX_FILES){visited[1]=1;audit.skip(CoverageAudit.Reason.FILE_LIMIT,logicalPath);return;}
-        if(visited[0]>=MAX_VISITED){visited[1]=1;audit.skip(CoverageAudit.Reason.VISIT_LIMIT,logicalPath);return;}
-        if(!seen.add(id)){audit.skip(CoverageAudit.Reason.DUPLICATE,logicalPath);return;}
-        Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(tree,id);
-        String[] cols={DocumentsContract.Document.COLUMN_DOCUMENT_ID,DocumentsContract.Document.COLUMN_DISPLAY_NAME,DocumentsContract.Document.COLUMN_MIME_TYPE};
+        if(!seen.add(dir.tree.getAuthority()+":"+dir.id)){audit.skip(CoverageAudit.Reason.DUPLICATE,dir.path);return;}
+        Uri children=DocumentsContract.buildChildDocumentsUriUsingTree(dir.tree,dir.id);
+        String[] cols={DocumentsContract.Document.COLUMN_DOCUMENT_ID,DocumentsContract.Document.COLUMN_DISPLAY_NAME,DocumentsContract.Document.COLUMN_MIME_TYPE,DocumentsContract.Document.COLUMN_LAST_MODIFIED};
         try(Cursor c=getContentResolver().query(children,cols,null,null,null)){
             if(c==null)throw new IOException("Folder unavailable");
             while(!cancelled.get()&&c.moveToNext()){
-                if(out.size()>=MAX_FILES){visited[1]=1;audit.skip(CoverageAudit.Reason.FILE_LIMIT,logicalPath);break;}
-                if(visited[0]>=MAX_VISITED){visited[1]=1;audit.skip(CoverageAudit.Reason.VISIT_LIMIT,logicalPath);break;}
+                if(visited[0]>=MAX_VISITED){visited[1]=1;audit.skip(CoverageAudit.Reason.VISIT_LIMIT,dir.path);break;}
                 visited[0]++;audit.visited();
-                String child=c.getString(0),name=c.getString(1),kind=c.getString(2),path=logicalPath+"/"+name;
+                String child=c.getString(0),name=c.getString(1),kind=c.getString(2),path=dir.path+"/"+name;
+                if(child==null||name==null){audit.skip(CoverageAudit.Reason.FILE_UNAVAILABLE,path);continue;}
                 if(DocumentsContract.Document.MIME_TYPE_DIR.equals(kind)){
-                    if(id.equals(child)){audit.skip(CoverageAudit.Reason.DUPLICATE,path);continue;}
+                    if(dir.id.equals(child)){audit.skip(CoverageAudit.Reason.DUPLICATE,path);continue;}
                     if(FolderPolicy.privateDirectory(name)||FolderPolicy.privateDirectory(child)){audit.skip(CoverageAudit.Reason.PRIVATE_FOLDER,path);continue;}
-                    try{collect(tree,child,path,out,depth+1,visited,seen,audit);}catch(Exception ex){if(cancelled.get())return;visited[1]=1;audit.skip(CoverageAudit.Reason.FOLDER_UNAVAILABLE,path);}
+                    pending.add(new ScanDirectory(dir.tree,child,path,dir.depth+1,ScanOrder.directoryPriority(name)));
                 }else if(FolderPolicy.privateName(name)){audit.skip(CoverageAudit.Reason.PRIVATE_FILE,path);}
-                else if(FolderPolicy.accepts(name,logicalPath+"/"+id)){
-                    Uri childUri=DocumentsContract.buildDocumentUriUsingTree(tree,child);
-                    if(!out.contains(childUri)){out.add(childUri);audit.candidate();}else audit.skip(CoverageAudit.Reason.DUPLICATE,path);
+                else if(FolderPolicy.accepts(name,dir.path+"/"+dir.id)){
+                    Uri childUri=DocumentsContract.buildDocumentUriUsingTree(dir.tree,child);
+                    String key=documentKey(childUri);
+                    if(!out.containsKey(key)){
+                        long modified=c.getColumnCount()>3&&!c.isNull(3)?c.getLong(3):0;
+                        out.put(key,new ScanOrder.Candidate<>(childUri,name,modified,false));audit.candidate();
+                    }else audit.skip(CoverageAudit.Reason.DUPLICATE,path);
                 }else audit.skip(CoverageAudit.Reason.UNSUPPORTED,path);
             }
         }
@@ -315,6 +324,8 @@ public final class MainActivity extends Activity {
     private void startScanTrees(List<Uri> selected,List<Uri> trees){
         if(running||packBusy)return;
         final DetectionPack scanPack=activePack;scannedPackVersion=packVersion();
+        Set<String> directKeys=new HashSet<>();
+        selected.removeIf(u->!directKeys.add(documentKey(u)));
         final CoverageAudit audit=new CoverageAudit(selected.size(),trees.size());
         final boolean selectedLimit=selectionCapped;selectionCapped=false;
         if(selectedLimit)audit.skip(CoverageAudit.Reason.SELECTION_LIMIT,"");
@@ -324,6 +335,8 @@ public final class MainActivity extends Activity {
             scanThread=Thread.currentThread();boolean capped=selectedLimit,enumerationIncomplete=selectedLimit;String error=null;
             FolderSnapshot.Builder inventory=null;Map<String,String> snapshotNames=new TreeMap<>();byte[] localKey=null;String history="Folder snapshots are available for folder scans only.";
             try{
+                Map<String,ScanOrder.Candidate<Uri>> discovered=new LinkedHashMap<>();
+                for(Uri u:selected)discovered.put(documentKey(u),new ScanOrder.Candidate<>(u,displayName(u),0,true));
                 if(!trees.isEmpty()){
                     try{
                         localKey=snapshotKey();List<String> treeKeys=new ArrayList<>();
@@ -331,22 +344,34 @@ public final class MainActivity extends Activity {
                         inventory=new FolderSnapshot.Builder(FolderSnapshot.scopeKey(treeKeys));
                     }catch(RuntimeException ex){history="Local snapshot storage unavailable.";}
                     int[] visits={0,0};int inaccessible=0;
+                    Queue<ScanDirectory> pending=new PriorityQueue<>(Comparator.comparingInt((ScanDirectory d)->d.depth==0?-1:d.priority).thenComparingInt(d->d.depth).thenComparing(d->d.path));
+                    Set<String> seen=new HashSet<>();
                     for(Uri tree:trees){
                         if(cancelled.get())break;
-                        if(selected.size()>=MAX_FILES){audit.skip(CoverageAudit.Reason.FILE_LIMIT,"");visits[1]=1;break;}
-                        if(visits[0]>=MAX_VISITED){audit.skip(CoverageAudit.Reason.VISIT_LIMIT,"");visits[1]=1;break;}
                         try{
                             String id=DocumentsContract.getTreeDocumentId(tree),name=displayName(DocumentsContract.buildDocumentUriUsingTree(tree,id));
                             if(FolderPolicy.privateDirectory(name)||FolderPolicy.privateDirectory(id)){audit.skip(CoverageAudit.Reason.PRIVATE_FOLDER,name);enumerationIncomplete=true;}
-                            else collect(tree,id,name,selected,0,visits,new HashSet<>(),audit);
+                            else pending.add(new ScanDirectory(tree,id,name,0,-1));
                         }catch(Exception ex){inaccessible++;audit.skip(CoverageAudit.Reason.FOLDER_UNAVAILABLE,"");}
+                    }
+                    while(!pending.isEmpty()&&!cancelled.get()){
+                        if(visits[0]>=MAX_VISITED){audit.skip(CoverageAudit.Reason.VISIT_LIMIT,"");visits[1]=1;break;}
+                        ScanDirectory dir=pending.remove();
+                        try{collect(dir,discovered,pending,visits,seen,audit);}
+                        catch(Exception ex){if(cancelled.get())break;inaccessible++;audit.skip(CoverageAudit.Reason.FOLDER_UNAVAILABLE,dir.path);}
                     }
                     capped|=visits[1]!=0;enumerationIncomplete|=capped||inaccessible>0;
                     if(inaccessible>0)error="Some selected folders were unavailable. Copy/export blocked game folders to Documents/HamSZa-Review and select them.";
-                    if(inventory!=null)for(Uri u:selected)try{inventory.record(snapshotFileKey(localKey,u),null);}catch(RuntimeException ex){enumerationIncomplete=true;}
                 }
+                List<ScanOrder.Candidate<Uri>> ordered=ScanOrder.ordered(discovered.values());
+                selected.clear();
+                for(int i=0;i<ordered.size();i++){
+                    if(i>=MAX_FILES){capped=true;enumerationIncomplete=true;audit.skip(CoverageAudit.Reason.FILE_LIMIT,ordered.get(i).name);continue;}
+                    selected.add(ordered.get(i).item);
+                }
+                if(inventory!=null)for(Uri u:selected)try{inventory.record(snapshotFileKey(localKey,u),null);}catch(RuntimeException ex){enumerationIncomplete=true;}
                 for(int i=0;i<selected.size()&&!cancelled.get();i++){
-                    Uri u=selected.get(i);String name=displayName(u);final int index=i+1,total=selected.size();
+                    Uri u=selected.get(i);String name=discovered.get(documentKey(u)).name;final int index=i+1,total=selected.size();
                     runOnUiThread(()->status.setText(index+" / "+total+"  ·  "+name));
                     Scanner.Result r;
                     if(FolderPolicy.privateName(name)){
@@ -357,7 +382,7 @@ public final class MainActivity extends Activity {
                     }catch(InterruptedIOException ignored){cancelled.set(true);break;}catch(Exception e){r=new Scanner.Result(name);r.packVersion=scannedPackVersion;r.invalid=true;r.warn("Could not read selected file.");audit.skip(CoverageAudit.Reason.FILE_UNAVAILABLE,name);}
                     if(!FolderPolicy.privateName(name))audit.fileFinished(r.invalid,r.incomplete,name);
                     if(inventory!=null)try{String fk=snapshotFileKey(localKey,u);inventory.record(fk,r.sha256);if(!FolderPolicy.privateName(name))snapshotNames.put(fk,Scanner.clean(name,140));}catch(RuntimeException ex){enumerationIncomplete=true;}
-                    final Scanner.Result result=r;runOnUiThread(()->{results.add(result);if(results.size()==1)list.removeAllViews();addResult(result);refresh();});
+                    final Scanner.Result result=r;runOnUiThread(()->{results.add(result);if(results.size()==1)list.removeAllViews();if(results.size()%10==0||results.size()==1)refresh();});
                 }
             }catch(Exception e){error="Scan could not finish. Check access and try again.";enumerationIncomplete=true;audit.skip(CoverageAudit.Reason.OTHER_ERROR,"");}
             finally{
@@ -373,7 +398,7 @@ public final class MainActivity extends Activity {
                     }
                 }catch(RuntimeException e){history="Local snapshot comparison unavailable.";}
                 final FolderSnapshot finalSnapshot=snapshot;final String finalHistory=history,finalDetails=details;final CoverageAudit finished=audit.finish(stopped);
-                runOnUiThread(()->{lastAudit=finished;lastSnapshot=finalSnapshot;lastSnapshotNames=new TreeMap<>(snapshotNames);lastComparison=finalHistory;lastChangeDetails=finalDetails;running=false;progress.setVisibility(View.GONE);pick.setEnabled(true);folder.setEnabled(true);packButton.setEnabled(true);cancel.setEnabled(false);coverageButton.setEnabled(true);historyButton.setEnabled(true);casesButton.setEnabled(true);export.setEnabled(true);reviewButton.setEnabled(true);status.setText(failure!=null?"Error: "+failure:stopped?"Scan stopped":limit?"Scan finished (limit or access issue). See Coverage.":results.isEmpty()?"No supported files found":"Scan complete");refresh();renderResults();showPage(1);});
+                runOnUiThread(()->{lastAudit=finished;lastSnapshot=finalSnapshot;lastSnapshotNames=new TreeMap<>(snapshotNames);lastComparison=finalHistory;lastChangeDetails=finalDetails;running=false;progress.setVisibility(View.GONE);pick.setEnabled(true);folder.setEnabled(true);packButton.setEnabled(true);cancel.setEnabled(false);coverageButton.setEnabled(true);historyButton.setEnabled(true);casesButton.setEnabled(true);export.setEnabled(true);reviewButton.setEnabled(true);status.setText(failure!=null?"Error: "+failure:stopped?"Scan stopped":limit?"Scan finished (limit or access issue). See Coverage.":results.isEmpty()?"No supported files found":finished.incomplete()?"Scan finished with coverage gaps. See Coverage.":"Scan complete");refresh();renderResults();showPage(1);});
             }
         });
     }
@@ -385,7 +410,7 @@ public final class MainActivity extends Activity {
     }
     private void renderResults(){
         if(list==null)return;list.removeAllViews();
-        for(Scanner.Result r:results)if(ResultPresentation.visible(r,resultFilter))addResult(r);
+        for(Scanner.Result r:ResultPresentation.prioritized(results))if(ResultPresentation.visible(r,resultFilter))addResult(r);
         if(list.getChildCount()==0)top(list,label(results.isEmpty()?"Results appear here after scanning.":"No files in this filter.",14,SUB,false),12);
     }
     private void addResult(Scanner.Result r){

@@ -6,7 +6,7 @@
 
 An independent Android tool for offline, consent-based review of Minecraft Java mods, client archives, launcher logs and configuration files. HamSZa helps collect evidence for manual review. It is not an anti-cheat verdict, an antivirus, or proof that a player cheated.
 
-**Download:** [HamSZa 0.7 Beta](https://github.com/evqxywork-stack/HamSZa/releases/tag/v0.7-beta) (signed APK, pre-release).
+**Download:** [HamSZa 0.8.1 Beta](https://github.com/evqxywork-stack/HamSZa/releases/tag/v0.8.1-beta) (signed APK, pre-release).
 
 Android 8.0+ (API 26). Android 11+ storage restrictions remain in effect. The app-owned interface and reports are in English. No affiliation with Mojang or the referenced clients is implied.
 
@@ -57,8 +57,18 @@ For authorized release builds, the existing private PKCS12 signing key and passw
 - [Folder snapshots](docs/FOLDER-SNAPSHOTS.md) · [Moderator cases](docs/MODERATOR-CASES.md) · [Detection packs](docs/DETECTION-PACKS.md)
 - [Test results](docs/TEST-RESULTS.txt) · [Engineering security notes](docs/SECURITY.md) · [Security reporting](SECURITY.md) · [Contributing](CONTRIBUTING.md) · [Release checklist](docs/RELEASE-CHECKLIST.md)
 
-The 0.7 beta is the renamed HamSZa project (formerly ModGuard). It retains the Android package dev.modguard, signing identity from 0.6, local settings, cases, saved folder identifiers and existing signed rule-pack compatibility. 0.6 installations can update in place. Older 0.5 installations with the former signer still require a one-time reinstall after exporting needed reports. A broad independent false-positive/recall benchmark and physical Android testing on this revision are still outstanding. No third-party safety certification has been obtained.
+The 0.7 beta introduced the renamed HamSZa project (formerly ModGuard). It retains the Android package dev.modguard, signing identity from 0.6, local settings, cases, saved folder identifiers and existing signed rule-pack compatibility. 0.6 installations can update in place. Older 0.5 installations with the former signer still require a one-time reinstall after exporting needed reports. A broad independent false-positive/recall benchmark and physical Android testing on this revision are still outstanding. No third-party safety certification has been obtained.
 
 ## License
 
 [MIT](LICENSE). Reference client hashes and structural fingerprints are review data; no original client binaries are distributed. Third-party projects and Minecraft retain their own rights.
+
+### 0.8.1 beta
+- Discover supported candidates before prioritizing up to 500 inspections,
+  with explicit coverage counts for omitted files.
+- Prioritize review evidence in the UI and export; summarize the entire scan.
+- Compare additional verified publisher metadata, group exact reported
+  ID/version observations for review archives, and support a bounded JSON5 syntax subset.
+- No detection rule relies on a renamed test mod ID alone.
+- No new Android permissions or network access. No automatic sanctions;
+  user-provided test files are not included.

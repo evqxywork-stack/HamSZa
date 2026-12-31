@@ -8,9 +8,9 @@ public final class BrandTest{
  static void check(boolean b,String m){if(!b)throw new AssertionError(m);System.out.println("PASS "+(++n)+": "+m);}
  static String read(String p)throws Exception{return new String(Files.readAllBytes(Paths.get(p)),StandardCharsets.UTF_8);}
  public static void main(String[] args)throws Exception{
-    check("HamSZa".equals(Brand.NAME)&&"0.7 beta".equals(Brand.VERSION),"precise final branding");
+    check("HamSZa".equals(Brand.NAME)&&"0.8.1 beta".equals(Brand.VERSION),"precise final branding");
     String manifest=read("src/main/AndroidManifest.xml");
-    check(manifest.contains("package=\"dev.modguard\"")&&manifest.contains("android:versionCode=\"8\"")&&manifest.contains("@string/app_name"),"upgrade identity and label retained");
+    check(manifest.contains("package=\"dev.modguard\"")&&manifest.contains("android:versionCode=\"10\"")&&manifest.contains("@string/app_name"),"upgrade identity and label retained");
     check(read("src/main/res/values/strings.xml").contains(">HamSZa<")&&manifest.contains("@mipmap/ic_launcher")&&manifest.contains("@style/Theme.HamSZa"),"native theme and adaptive icon configured");
     check(read("src/main/res/mipmap-anydpi-v26/ic_launcher.xml").contains("adaptive-icon")&&read("src/main/res/mipmap-anydpi-v33/ic_launcher.xml").contains("monochrome"),"adaptive and themed icon resources");
     check(EvidenceReport.text(Collections.emptyList(),"r1").startsWith("HamSZa | EVIDENCE REPORT")&&EvidenceReport.json(Collections.emptyList(),"r1").contains("\"application\":\"HamSZa\""),"both report formats rebranded");

@@ -16,3 +16,8 @@ Only fixed technical labels, source line numbers, conventional mod IDs/versions 
 
 ## Verification
 Tests use synthetic logs through the scanner input entry point: clock-only and dated timestamps, Fabric-style nested mod lists, explicit success/failure/discovery, JVM agents, integrity errors, chat, GZIP, secret redaction, same/different/unknown declared versions, caps and list boundaries. Real launcher formats and device-specific access may require further testing. Do not ban a player based solely on a scanner result.
+
+0.8.1 groups exact declared ID/version occurrences across distinct log files
+for archives that already have independent review indicators. Arbitrary
+renamed mod IDs are not treated as cheat signatures. Matching metadata does
+not authenticate a binary, prove that a mod loaded, or establish use.

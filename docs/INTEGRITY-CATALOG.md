@@ -47,3 +47,10 @@ Metadata is self-declared, never an identity credential. Only the exact root met
 - SHA-256: `ebacdddfc49336bfceea2ce09b8993a4d35708b0d3a1acd409d2fc2d44070026`
 - SHA-512: `3b1b7f8616e65abeff433f7f104b58aa23ae8dc600452bbf44fc31fa384732a5d006df332dfb9784cf2a2eac220fc48ebc7547c023ad564f404a034b4b20fdb5`
 
+
+0.8 adds the official Fabric CreativeCore 2.14.11 release for Minecraft
+1.21.11 (Modrinth version jyLHWJlj). The primary JAR (1,392,373 bytes) was
+downloaded and its SHA-512 verified against publisher metadata before
+computing SHA-256. A lookalike publisher filename with different bytes is
+review-only evidence even when metadata declares another ID. No private JAR,
+log or user-specific hash is included.

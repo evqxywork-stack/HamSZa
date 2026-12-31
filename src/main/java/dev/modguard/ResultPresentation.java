@@ -44,6 +44,13 @@ final class ResultPresentation {
             default:return true;
         }
     }
+    static List<Scanner.Result> prioritized(List<Scanner.Result> all){
+        List<Scanner.Result> sorted=new ArrayList<>(all);
+        sorted.sort(Comparator.comparingInt((Scanner.Result r)->level(r).ordinal())
+            .thenComparingInt(r->-r.findings.values().stream().mapToInt(f->f.strength).max().orElse(0))
+            .thenComparingInt(r->ScanOrder.priority(r.name)));
+        return sorted;
+    }
     static int[] totals(List<Scanner.Result> all){
         int[] n=new int[5];
         for(Scanner.Result r:all){Level l=level(r);if(l==Level.REFERENCE)n[0]++;else if(l==Level.FAMILY)n[1]++;else if(l==Level.REVIEW)n[2]++;else if(l==Level.NO_INDICATORS)n[3]++;if(r.incomplete||r.invalid)n[4]++;}

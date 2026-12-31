@@ -11,7 +11,7 @@ final class ConfigScanner {
     static final int MAX_BYTES = 1024*1024;
     private static final int MAX_DEPTH=40, MAX_NODES=24000, MAX_LINES=24000;
     private static final Set<String> KEYS=new HashSet<>(Arrays.asList(
-            "killaura","triggerbot","aimassist","silentaim","autoclicker","autototem","xray","freecam","reachhack","velocityhack"));
+            "killaura","triggerbot","aimassist","silentaim","autoclicker","autototem","xray","freecam","reachhack","velocityhack","reachmodifier","triggerassist","autoblock","autocrystal","packetfly"));
     private static final Set<String> NAME_KEYS=new HashSet<>(Arrays.asList("name","module","modulename","id","feature"));
     private static final Set<String> ENABLED_KEYS=new HashSet<>(Arrays.asList("enabled","active","toggled"));
     private static final String LABEL="Possible cheat-related config setting";
@@ -35,11 +35,14 @@ final class ConfigScanner {
         String name=FolderPolicy.lower(r.name);
         try {
             Node root;
-            if(name.endsWith(".json")||name.endsWith(".json5"))root=new Json(content).parse();
+            if(name.endsWith(".json")||name.endsWith(".json5"))root=new Json(content,name.endsWith(".json5")).parse();
             else if(name.endsWith(".yaml")||name.endsWith(".yml"))root=new Yaml(content).parse();
             else root=new Flat(content,name.endsWith(".toml"),name.endsWith(".properties")).parse();
             validateDepth(root,0);
             inspect(root,"",r);
+            String base=name.replaceFirst("\\.(json5?|toml|yaml|yml|properties|cfg|conf|ini)$","");
+            if(Arrays.asList("perfectreach","reachhack","triggerbot","killaura","silentaim","autoclicker").contains(normalized(base)))
+                r.finding("Config filename: review suggested",1,"Filename resembles a combat modification; inspect its actual values and origin. Name alone does not establish a cheat.");
         } catch(ParseFailure invalid){
             r.warn("Config structure is malformed, unsupported, or exceeds inspection limits; no setting evidence inferred.");
         }
@@ -115,14 +118,22 @@ final class ConfigScanner {
     }
 
     private static final class Json extends Parser {
-        final String s; int p,line=1;
-        Json(String s){this.s=s;}
+        final String s; final boolean json5; int p,line=1;
+        Json(String s,boolean json5){this.s=s;this.json5=json5;}
         Node parse()throws IOException {
             Node result=value(0);ws();if(p!=s.length()||(result.map==null&&result.array==null))fail();return result;
         }
         void ws()throws IOException{
             while(p<s.length()){
-                char c=s.charAt(p);if(c=='\n')line++;else if(c!=' '&&c!='\t'&&c!='\r')break;p++;
+                char c=s.charAt(p);
+                if(c=='\n'){line++;p++;continue;}
+                if(c==' '||c=='\t'||c=='\r'){p++;continue;}
+                if(json5&&s.startsWith("//",p)){while(p<s.length()&&s.charAt(p)!='\n')p++;continue;}
+                if(json5&&s.startsWith("/*",p)){
+                    int end=s.indexOf("*/",p+2);if(end<0)fail();
+                    while(p<end+2){if(s.charAt(p++)=='\n')line++;}continue;
+                }
+                break;
             }
             if(line>MAX_LINES)fail();
         }
@@ -132,14 +143,14 @@ final class ConfigScanner {
             depth(d);ws();if(p>=s.length())fail();int start=line;char c=s.charAt(p);
             if(take('{')){
                 Node n=object(start);ws();if(take('}'))return n;
-                while(true){ws();String key=string();ws();expect(':');n.put(key,value(d+1));ws();if(take('}'))return n;expect(',');}
+                while(true){ws();String key=key();ws();expect(':');n.put(key,value(d+1));ws();if(take('}'))return n;expect(',');ws();if(json5&&take('}'))return n;}
             }
             if(take('[')){
                 Node n=array(start);ws();if(take(']'))return n;
-                while(true){n.array.add(value(d+1));ws();if(take(']'))return n;expect(',');}
+                while(true){n.array.add(value(d+1));ws();if(take(']'))return n;expect(',');ws();if(json5&&take(']'))return n;}
             }
             Node n=node(start);
-            if(c=='"'){n.text=string();return n;}
+            if(c=='"'||json5&&c==39){n.text=string();return n;}
             if(s.startsWith("true",p)){p+=4;n.yes=true;return n;}
             if(s.startsWith("false",p)){p+=5;return n;}
             if(s.startsWith("null",p)){p+=4;return n;}
@@ -155,16 +166,30 @@ final class ConfigScanner {
             return n;
         }
         void digits(){while(p<s.length()&&s.charAt(p)>='0'&&s.charAt(p)<='9')p++;}
+        String key()throws IOException{
+            if(p>=s.length())fail();
+            char c=s.charAt(p);
+            if(c=='"'||json5&&c==39)return string();
+            if(!json5||!(Character.isLetter(c)||c=='_'||c=='$'))fail();
+            int start=p++;
+            while(p<s.length()){
+                c=s.charAt(p);if(!(Character.isLetterOrDigit(c)||c=='_'||c=='$'))break;p++;
+            }
+            return s.substring(start,p);
+        }
         String string()throws IOException{
-            expect('"');StringBuilder b=new StringBuilder();
+            if(p>=s.length())fail();char quote=s.charAt(p++);
+            if(quote!='"'&&(!json5||quote!=39))fail();
+            StringBuilder b=new StringBuilder();
             while(p<s.length()){
                 char c=s.charAt(p++);
-                if(c=='"')return b.toString();
+                if(c==quote)return b.toString();
                 if(c<32)fail();
                 if(c=='\\'){
                     if(p>=s.length())fail();
                     char esc=s.charAt(p++);
                     switch(esc){
+                        case 39:if(!json5)fail();c=esc;break;
                         case '"':case '\\':case '/':c=esc;break;
                         case 'b':c='\b';break;case 'f':c='\f';break;case 'n':c='\n';break;case 'r':c='\r';break;case 't':c='\t';break;
                         case 'u':

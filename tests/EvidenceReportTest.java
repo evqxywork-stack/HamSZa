@@ -62,9 +62,9 @@ public final class EvidenceReportTest {
         check(EvidenceReport.json(Collections.singletonList(invalid),"v").contains("\"sha256\":null") &&
             EvidenceReport.text(Collections.singletonList(invalid),"v").contains("Invalid input"), "Invalid file and unavailable hash");
         List<Scanner.Result> large = new ArrayList<>();
-        for (int i=0; i<110; i++) large.add(new Scanner.Result("file" + i + ".jar"));
-        check(EvidenceReport.text(large,"v").contains("100 / 110") && EvidenceReport.json(large,"v").contains("\"reportTruncated\":true") &&
-            !EvidenceReport.json(large,"v").contains("file109.jar"), "Bounded report and disclosed truncation");
+        for (int i=0; i<510; i++) large.add(new Scanner.Result("file" + i + ".jar"));
+        check(EvidenceReport.text(large,"v").contains("500 / 510") && EvidenceReport.json(large,"v").contains("\"reportTruncated\":true") &&
+            !EvidenceReport.json(large,"v").contains("file509.jar"), "Bounded report and disclosed truncation");
         check(EvidenceReport.json(Collections.<Scanner.Result>emptyList(),"v").contains("\"files\":[]"), "Empty export");
         if (args.length > 0) Files.write(Paths.get(args[0]), json.getBytes(StandardCharsets.UTF_8));
     }

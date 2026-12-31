@@ -23,3 +23,4 @@ java -cp build/core dev.modguard.ParserSafetyTest
 java -cp build/core dev.modguard.EvidenceCorrelationTest
 java -cp build/core dev.modguard.ReportSizeTest
 java -cp build/core dev.modguard.BrandTest
+java -cp build/core dev.modguard.ScanOrderTest

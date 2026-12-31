@@ -26,7 +26,7 @@ MODGUARD_KEYSTORE="${HAMSZA_KEYSTORE:-${MODGUARD_KEYSTORE:-}}"
 : "${MODGUARD_KEYSTORE:?Set HAMSZA_KEYSTORE to your private PKCS12 signing keystore}"
 MODGUARD_KEY_PASSWORD_FILE="${HAMSZA_KEY_PASSWORD_FILE:-${MODGUARD_KEY_PASSWORD_FILE:-}}"
 : "${MODGUARD_KEY_PASSWORD_FILE:?Set HAMSZA_KEY_PASSWORD_FILE to the password file}"
-rm -f build/HamSZa-0.7-beta.apk
-"$BUILD_TOOLS/apksigner" sign --ks "$MODGUARD_KEYSTORE" --ks-type PKCS12 --ks-key-alias modguard --ks-pass "file:$MODGUARD_KEY_PASSWORD_FILE" --out build/HamSZa-0.7-beta.apk build/aligned.apk
-"$BUILD_TOOLS/apksigner" verify --verbose --print-certs build/HamSZa-0.7-beta.apk
-"$BUILD_TOOLS/zipalign" -c -p 4 build/HamSZa-0.7-beta.apk
+rm -f build/HamSZa-0.8.1-beta.apk
+"$BUILD_TOOLS/apksigner" sign --ks "$MODGUARD_KEYSTORE" --ks-type PKCS12 --ks-key-alias modguard --ks-pass "file:$MODGUARD_KEY_PASSWORD_FILE" --out build/HamSZa-0.8.1-beta.apk build/aligned.apk
+"$BUILD_TOOLS/apksigner" verify --verbose --print-certs build/HamSZa-0.8.1-beta.apk
+"$BUILD_TOOLS/zipalign" -c -p 4 build/HamSZa-0.8.1-beta.apk

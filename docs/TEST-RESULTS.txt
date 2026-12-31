@@ -64,7 +64,7 @@ PASS 5: process launch alone is informational
 PASS 6: ordinary file/network/reflection not sufficient
 CapabilitiesTest: 6 checks passed
 BytecodeAnalysisTest passed: 8 decoded harmless callsites, unused refs, separate/related methods, unresolved virtual calls
-ConfigScannerTest: 40 checks passed
+ConfigScannerTest: 43 checks passed
 PASS 1: scope independent of selection order
 PASS 2: different selected folder sets are different scopes
 PASS 3: keyed path identifiers are local and opaque
@@ -160,7 +160,4 @@ PASS 5: both report formats rebranded
 PASS 6: signed pack bytes unchanged
 PASS 7: no new permission and backup disabled
 BrandTest: 7 checks passed
-
-Upgrade check: 0.6 -> 0.7 package dev.modguard, versionCode 7 -> 8, same certificate. PASS.
-Signed rule-pack byte checksums unchanged. PASS.
-Adaptive and monochrome icon XML compiled. PASS.
+ScanOrderTest: 11 checks passed

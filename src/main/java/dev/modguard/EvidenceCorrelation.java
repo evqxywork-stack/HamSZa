@@ -4,7 +4,7 @@ import java.util.regex.*;
 
 /** Cross-source review summary; independent observations are not proof of execution. */
 public final class EvidenceCorrelation {
-    private static final int MAX_RESULTS=100, MAX_FAMILIES=64;
+    private static final int MAX_RESULTS=FolderPolicy.MAX_FILES, MAX_FAMILIES=64;
     private static final String[] FAMILIES={"Meteor Client","Wurst Client","LiquidBounce","ThunderHack Recode","NovaClient","Donut Client","Doomsday","Orchard"};
     private static final Map<String,String> IDS=new HashMap<>();
     private static final Map<String,Integer> CONFIG_MODULES=new HashMap<>();
@@ -84,6 +84,30 @@ public final class EvidenceCorrelation {
         if(all.size()>n)text.append("\nMore in the evidence overview…");
         return text.toString();
     }
+    /** Group exact declared identity/version observations across logs, not file identity or use. */
+    static List<String> reviewArchiveLinks(List<Scanner.Result> results){
+        Map<LogTimeline.ModIdentity,Integer> logCounts=new LinkedHashMap<>();
+        for(Scanner.Result r:results){
+            if(r==null||r.invalid||!r.format.contains("LOG"))continue;
+            Set<LogTimeline.ModIdentity> found=new HashSet<>();
+            for(LogTimeline.Event e:r.timeline.events()){
+                if(e.mod!=null&&!e.mod.version.isEmpty()&&(e.kind==LogTimeline.Kind.MOD_DISCOVERED||e.kind==LogTimeline.Kind.MOD_LOADED))found.add(e.mod);
+            }
+            for(LogTimeline.ModIdentity id:found)logCounts.merge(id,1,Integer::sum);
+        }
+        Set<LogTimeline.ModIdentity> reviewed=new HashSet<>();
+        List<String> links=new ArrayList<>();
+        for(Scanner.Result r:ResultPresentation.prioritized(results)){
+            if(r==null||r.invalid||!r.review()||!"JAR / ZIP".equals(r.format))continue;
+            for(LogTimeline.ModIdentity id:r.modIdentities){
+                if(id!=null&&logCounts.containsKey(id)&&reviewed.add(id)){
+                    links.add("Review archive ID/version "+id+" also reported in "+logCounts.get(id)+" distinct log file(s). Declared metadata only; not verified load or use.");
+                    if(links.size()>=16)return links;
+                }
+            }
+        }
+        return links;
+    }
     public static String report(List<Scanner.Result> results){
         List<FamilyEvidence> evidence=analyze(results);
         int configFiles=0,genericModuleFiles=0,weakLogFiles=0;
@@ -100,13 +124,15 @@ public final class EvidenceCorrelation {
             }
             if(r.format.contains("LOG"))for(LogTimeline.Event e:r.timeline.events())if(e.kind==LogTimeline.Kind.CLIENT_TRACE){weakLogFiles++;break;}
         }
-        if(evidence.isEmpty()&&configFiles==0&&genericModuleFiles==0&&weakLogFiles==0)return "";
+        List<String> reviewLinks=reviewArchiveLinks(results);
+        if(evidence.isEmpty()&&configFiles==0&&genericModuleFiles==0&&weakLogFiles==0&&reviewLinks.isEmpty())return "";
         StringBuilder b=new StringBuilder("Cross-source observations (review only)\n");
         for(FamilyEvidence f:evidence){
             b.append(f.family).append(" — ").append(tierLabel(f.tier)).append('\n');
             for(Source s:f.sources)b.append("  • ").append(s.name().replace('_',' ').toLowerCase(Locale.ROOT)).append('\n');
             if(f.corroborated)b.append("  Archive and log source types corroborate the reported family identity only; not the same binary or actual use.\n");
         }
+        for(String link:reviewLinks)b.append(link).append('\n');
         if(configFiles>0)b.append("Config files with explicit enabled settings: ").append(configFiles).append(" (not attributed to a client family).\n");
         if(genericModuleFiles>0)b.append("Archive files with generic module indicators: ").append(genericModuleFiles).append(" (not attributed by module name alone).\n");
         if(weakLogFiles>0)b.append("Log files with client-name mentions: ").append(weakLogFiles).append(" (name mentions alone do not corroborate a family).\n");

@@ -15,3 +15,8 @@ Run from repository root after compiling the normal JVM test classes:
 ```sh
 java -cp build/core dev.modguard.ConfigScannerTest
 ```
+
+0.8: bounded JSON5 subset supports comments, identifier keys, single-quoted
+strings and trailing commas. Unsupported syntax or duplicate keys remains
+incomplete; no evaluation or scripting. Specific combat-related filenames
+may be marked for manual review separately from explicit enabled settings.

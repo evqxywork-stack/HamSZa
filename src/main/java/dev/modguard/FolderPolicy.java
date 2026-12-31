@@ -1,7 +1,7 @@
 package dev.modguard;
 import java.util.Locale;
 final class FolderPolicy {
-    static final int MAX_FOLDERS=8, MAX_FILES=100, MAX_VISITED=3000, MAX_DEPTH=8;
+    static final int MAX_FOLDERS=8, MAX_FILES=500, MAX_VISITED=12000, MAX_DEPTH=12;
     static String lower(String s){return s==null?"":s.toLowerCase(Locale.ROOT);}
     static boolean privateName(String name){
         String n=lower(name);

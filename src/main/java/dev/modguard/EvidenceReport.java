@@ -6,7 +6,7 @@ import java.util.Locale;
 
 /** Offline, bounded, privacy-conscious evidence export. No verdict about player conduct. */
 public final class EvidenceReport {
-    private static final int MAX_RESULTS = 100;
+    private static final int MAX_RESULTS = FolderPolicy.MAX_FILES;
     private static final int MAX_REPORT_CHARS = 600_000;
     private static final int MAX_FINDINGS = 80;
     private static final int MAX_SAMPLES = 4;
@@ -99,11 +99,12 @@ public final class EvidenceReport {
 
     public static String text(List<Scanner.Result> results, String packVersion) {
         StringBuilder b = new StringBuilder();
+        results=ResultPresentation.prioritized(results);
         int n = Math.min(results.size(), MAX_RESULTS);
         b.append(Brand.REPORT).append("\nRule pack at export: ").append(safe(packVersion, 80))
             .append("\nFiles included: ").append(n).append(" / ").append(results.size()).append("\n");
         if (results.size() > n) b.append("Report limit reached; additional file results omitted.\n");
-        int[] counts = summary(results, n);
+        int[] counts = summary(results, results.size());
         b.append("Exact reference matches: ").append(counts[0]).append(" file(s)\n")
             .append("Other strong family indicators: ").append(counts[1]).append(" file(s)\n")
             .append("Combined or weak indicators: ").append(counts[2]).append(" file(s)\n")
@@ -116,7 +117,7 @@ public final class EvidenceReport {
             .append("Informational: context, not suspicion by itself.\n")
             .append(LIMITATION).append("\n").append(PRIVACY).append("\n");
         String cross=EvidenceCorrelation.report(results);if(!cross.isEmpty()){b.append("\nCROSS-SOURCE EVIDENCE\n");appendLines(b,cross);}
-        String correlation = correlation(results, n);
+        String correlation = correlation(results, results.size());
         if (!correlation.isEmpty()) { b.append("\nCROSS-FILE CORRELATION (CONTEXT ONLY)\n"); appendLines(b, correlation); }
         for (int i = 0; i < n; i++) {
             if(b.length()>MAX_REPORT_CHARS){b.append("\nReport size limit reached; remaining file details omitted (").append(n-i).append("). Review smaller batches.\n");break;}
@@ -221,19 +222,20 @@ public final class EvidenceReport {
     }
 
     public static String json(List<Scanner.Result> results, String packVersion) {
+        results=ResultPresentation.prioritized(results);
         int n = Math.min(results.size(), MAX_RESULTS);
         StringBuilder b = new StringBuilder("{\"schemaVersion\":1,");
         field(b,"application",Brand.NAME,40);b.append(',');
         field(b, "rulePackVersion", packVersion, 80);
         b.append(",\"totalFileResults\":").append(results.size()).append(",\"includedResultsLimit\":").append(n)
             .append(",\"reportTruncated\":").append(results.size() > n).append(',');
-        int[] counts = summary(results, n);
+        int[] counts = summary(results, results.size());
         b.append("\"summary\":{\"exactReferenceFiles\":").append(counts[0])
             .append(",\"strongFamilyFiles\":").append(counts[1]).append(",\"reviewIndicatorFiles\":").append(counts[2])
             .append(",\"incompleteFiles\":").append(counts[3]).append(",\"invalidFiles\":").append(counts[4]).append("},");
         field(b, "limitations", LIMITATION, 1000); b.append(',');
         field(b, "privacy", PRIVACY, 500); b.append(",\"crossFileCorrelation\":");
-        stringArray(b, reportLines(correlation(results, n)), 49); b.append(",\"crossSourceEvidence\":");stringArray(b,reportLines(EvidenceCorrelation.report(results)),100); b.append(",\"files\":[");
+        stringArray(b, reportLines(correlation(results, results.size())), 49); b.append(",\"crossSourceEvidence\":");stringArray(b,reportLines(EvidenceCorrelation.report(results)),100); b.append(",\"files\":[");
         boolean first = true;int omittedBySize=0;
         for (int i = 0; i < n; i++) {
             if(b.length()>MAX_REPORT_CHARS){omittedBySize=n-i;break;}
