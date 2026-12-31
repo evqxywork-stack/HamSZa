@@ -17,8 +17,25 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - name: Install Android build inputs
-        run: sdkmanager --install 'platforms;android-34' 'build-tools;34.0.0'
+      - name: Download pinned Android 34 build inputs
+        shell: bash
+        run: |
+          set -euo pipefail
+          sdk="$RUNNER_TEMP/hamsza-sdk"
+          mkdir -p "$sdk"
+          curl --fail --location --retry 3 'https://dl.google.com/android/repository/build-tools_r34-linux.zip' -o "$sdk/build-tools.zip"
+          curl --fail --location --retry 3 'https://dl.google.com/android/repository/platform-34-ext7_r03.zip' -o "$sdk/platform.zip"
+          (
+            cd "$sdk"
+            echo 'e858c4b60069d0431051b225d384413b1643e1289b00a4825aed347f25bd510f  build-tools.zip' | sha256sum -c -
+            echo '16fdb74c55e59ae3ef52def135aec713508467bd56d7dabcd8c9be31fa8b20f3  platform.zip' | sha256sum -c -
+            unzip -q build-tools.zip
+            unzip -q platform.zip
+          )
+          echo "ANDROID_JAR=$sdk/android-34/android.jar" >> "$GITHUB_ENV"
+          echo "BUILD_TOOLS=$sdk/android-14" >> "$GITHUB_ENV"
+          test -f "$sdk/android-34/android.jar"
+          test -x "$sdk/android-14/aapt2" 
       - name: Validate tracked public source inventory
         run: python3 tools/check_public_tree.py
       - name: Offline JVM regression tests (no private fixtures)
@@ -27,8 +44,6 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          export ANDROID_JAR="$ANDROID_HOME/platforms/android-34/android.jar"
-          export BUILD_TOOLS="$ANDROID_HOME/build-tools/34.0.0"
           UNSIGNED=1 bash build.sh
           cp build/aligned.apk "$RUNNER_TEMP/hamsza-first.apk"
           UNSIGNED=1 bash build.sh
