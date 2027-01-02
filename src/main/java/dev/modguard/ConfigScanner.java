@@ -8,7 +8,7 @@ import java.util.*;
 
 /** Static, bounded parsing of explicit boolean settings. Never evaluates input. */
 final class ConfigScanner {
-    static final int MAX_BYTES = 1024*1024;
+    static final int MAX_BYTES = 256*1024;
     private static final int MAX_DEPTH=40, MAX_NODES=24000, MAX_LINES=24000;
     private static final Set<String> KEYS=new HashSet<>(Arrays.asList(
             "killaura","triggerbot","aimassist","silentaim","autoclicker","autototem","xray","freecam","reachhack","velocityhack","reachmodifier","triggerassist","autoblock","autocrystal","packetfly"));
@@ -18,9 +18,9 @@ final class ConfigScanner {
 
     static void scan(File file,Scanner.Result r)throws IOException {
         r.format="TEXT CONFIG";
-        if(r.bytes>MAX_BYTES || file.length()>MAX_BYTES){r.warn("Config exceeds 1 MiB inspection limit");return;}
+        if(r.bytes>MAX_BYTES || file.length()>MAX_BYTES){r.warn("Config exceeds 256 KiB inspection limit");return;}
         byte[] bytes=Files.readAllBytes(file.toPath());
-        if(bytes.length>MAX_BYTES){r.warn("Config exceeds 1 MiB inspection limit");return;}
+        if(bytes.length>MAX_BYTES){r.warn("Config exceeds 256 KiB inspection limit");return;}
         String content;
         try {
             content=StandardCharsets.UTF_8.newDecoder().onMalformedInput(CodingErrorAction.REPORT)

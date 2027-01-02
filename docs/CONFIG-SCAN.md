@@ -7,7 +7,7 @@ HamSZa performs read-only, bounded static analysis of selected game configuratio
 - YAML: conservative indentation-based mappings and mapping-form sequences; anchors, aliases, multiline scalars, tags and flow collections are unsupported.
 - Properties/CFG/CONF and Minecraft options: conservative one-line key-value subset, without continuation or expression evaluation.
 
-Unsupported/malformed structures and complexity limits mark the scan incomplete rather than inferring setting evidence from unparsed text. Limits: 1 MiB UTF-8 input, 24,000 lines/nodes, nesting depth of 40. Only the canonical recognized setting name and line number are recorded, not raw strings, arbitrary configuration names or values. Private account/credential files remain excluded by the existing folder/file selection policy.
+Unsupported/malformed structures and complexity limits mark the scan incomplete rather than inferring setting evidence from unparsed text. Limits: 256 KiB UTF-8 input, 24,000 lines/nodes, nesting depth of 40. Only the canonical recognized setting name and line number are recorded, not raw strings, arbitrary configuration names or values. Private account/credential files remain excluded by the existing folder/file selection policy.
 
 A finding describes an explicit possible cheat-related setting, and stays a **weak indicator**. It does not establish that the module belongs to a cheat client, was enabled at the time of a match, or was ever executed. Legitimate mods can have similar feature names. Review context and corroborate with other evidence.
 

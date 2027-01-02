@@ -15,8 +15,8 @@ public final class Scanner {
     public Scanner(){this(DefaultPack.INSTANCE);}
     public Scanner(DetectionPack pack){this.pack=Objects.requireNonNull(pack);}
     public static DetectionPack builtinPack(){return DefaultPack.INSTANCE;}
-    public static final long FILE_LIMIT=256L*1024*1024, TOTAL_LIMIT=256L*1024*1024;
-    private static final int CLASS_LIMIT=2*1024*1024, NESTED_LIMIT=32*1024*1024, META_LIMIT=256*1024, ENTRY_LIMIT=40000;
+    public static final long FILE_LIMIT=64L*1024*1024, TOTAL_LIMIT=64L*1024*1024;
+    private static final int CLASS_LIMIT=1024*1024, NESTED_LIMIT=8*1024*1024, META_LIMIT=256*1024, ENTRY_LIMIT=20000;
     private static final int MAX_DEPTH=2, MAX_SAMPLES=4;
     public static final class Finding {
         public final String label; public int strength,count; public final List<String> evidence=new ArrayList<>();
@@ -59,7 +59,7 @@ public final class Scanner {
         }
     }
     private static final class Budget {
-        long left=TOTAL_LIMIT,deadline=System.nanoTime()+60_000_000_000L;
+        long left=TOTAL_LIMIT,deadline=System.nanoTime()+20_000_000_000L;
         void check()throws IOException{if(Thread.currentThread().isInterrupted())throw new InterruptedIOException("Cancelled");if(System.nanoTime()>deadline)throw new IOException("Scan time limit");}
     }
     public Result scan(InputStream input,String name,File cache) throws IOException {return scan(input,name,cache,null);}
@@ -70,8 +70,8 @@ public final class Scanner {
             temp=File.createTempFile("mg-input-", ".zip",cache);
             MessageDigest digest=MessageDigest.getInstance("SHA-256");MessageDigest sha1Digest=MessageDigest.getInstance("SHA-1");MessageDigest prefixDigest=baseline!=null?MessageDigest.getInstance("SHA-256"):null;
             try(OutputStream out=new BufferedOutputStream(new FileOutputStream(temp))){
-                byte[] buf=new byte[32768];int n;long copyDeadline=System.nanoTime()+60_000_000_000L;
-                while((n=input.read(buf))!=-1){if(Thread.currentThread().isInterrupted())throw new InterruptedIOException("Cancelled");if(System.nanoTime()>copyDeadline){r.warn("Input read time limit");return r;}if(n==0)continue;long previous=r.bytes;r.bytes+=n;if(r.bytes>FILE_LIMIT){r.warn("File exceeds the 256 MiB limit");return r;}digest.update(buf,0,n);sha1Digest.update(buf,0,n);if(prefixDigest!=null&&previous<baseline.bytes)prefixDigest.update(buf,0,(int)Math.min(n,baseline.bytes-previous));out.write(buf,0,n);}
+                byte[] buf=new byte[32768];int n;long copyDeadline=System.nanoTime()+20_000_000_000L;
+                while((n=input.read(buf))!=-1){if(Thread.currentThread().isInterrupted())throw new InterruptedIOException("Cancelled");if(System.nanoTime()>copyDeadline){r.warn("Input read time limit");return r;}if(n==0)continue;long previous=r.bytes;r.bytes+=n;if(r.bytes>FILE_LIMIT){r.warn("File exceeds the 64 MiB limit");return r;}digest.update(buf,0,n);sha1Digest.update(buf,0,n);if(prefixDigest!=null&&previous<baseline.bytes)prefixDigest.update(buf,0,(int)Math.min(n,baseline.bytes-previous));out.write(buf,0,n);}
             }
             StringBuilder h=new StringBuilder();for(byte v:digest.digest())h.append(String.format(Locale.ROOT,"%02x",v&255));r.sha256=h.toString();
             String lower=name.toLowerCase(Locale.ROOT);
