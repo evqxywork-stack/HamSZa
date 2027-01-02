@@ -8,8 +8,8 @@ import java.nio.charset.StandardCharsets;
 
 /** Offline log indicators, no raw lines in reports. Edited/deleted logs cannot establish integrity. */
 final class LogScanner {
-    private static final long MAX_BYTES=16L*1024*1024;
-    private static final int MAX_LINES=150000, MAX_LINE=8192;
+    private static final long MAX_BYTES=4L*1024*1024;
+    private static final int MAX_LINES=50000, MAX_LINE=4096;
     private static final Pattern TECH=Pattern.compile("(?i)(fabricloader|fabric loader|modlauncher|forge|neoforge|quilt loader|loading [0-9]+ mods|initializ|starting|loaded|classloader|javaagent|jvmarg|java arguments|launch arguments|exception|\\bat\\s+[a-z0-9_$]+\\.|mixin|hash mismatch|checksum mismatch|integrity check|classpath|signature verification|instrumentation)");
     private static final Pattern MOD_ENTRY=Pattern.compile("(?i)^\\s*(?:.*?\\]:\\s*)?[-+*]\\s*(?:meteor-client|wurst|liquidbounce|orchard|doomsday|thunderhack|profps|donut|dd)(?:\\s|$).*");
     private static final String[] CLIENT_NAME={"Meteor Client","Wurst Client","LiquidBounce","Doomsday","Orchard","ThunderHack Recode","NovaClient","Donut Client"};
@@ -33,11 +33,11 @@ final class LogScanner {
     private void read(InputStream in,Scanner.Result r)throws IOException{
         byte[] chunk=new byte[16384];
         ByteArrayOutputStream line=new ByteArrayOutputStream(256);
-        long total=0;boolean tooLong=false,pendingCR=false,cut=false;int n;long deadline=System.nanoTime()+45_000_000_000L;
+        long total=0;boolean tooLong=false,pendingCR=false,cut=false;int n;long deadline=System.nanoTime()+20_000_000_000L;
         while((n=in.read(chunk))!=-1){
             if(Thread.currentThread().isInterrupted())throw new InterruptedIOException("Cancelled");
             if(System.nanoTime()>deadline){r.warn("Log scan time limit");cut=true;break;}
-            if(total+n>MAX_BYTES){n=(int)(MAX_BYTES-total);r.warn("Log decompression limit: 16 MiB");cut=true;}
+            if(total+n>MAX_BYTES){n=(int)(MAX_BYTES-total);r.warn("Log decompression limit: 4 MiB");cut=true;}
             for(int i=0;i<n;i++){
                 int c=chunk[i]&255;
                 if(c==10&&pendingCR){pendingCR=false;continue;}
@@ -46,7 +46,7 @@ final class LogScanner {
                 else{if(line.size()<MAX_LINE)line.write(c);else tooLong=true;}
             }
             total+=n;
-            if(total>=MAX_BYTES){if(!cut&&in.read()!=-1){r.warn("Log decompression limit: 16 MiB");cut=true;}break;}
+            if(total>=MAX_BYTES){if(!cut&&in.read()!=-1){r.warn("Log decompression limit: 4 MiB");cut=true;}break;}
         }
         if(line.size()>0||tooLong){if(cut){r.skipped++;r.warn("Truncated final log line skipped");}else completeLine(line,tooLong,r);}
         r.inspectedBytes=total;
