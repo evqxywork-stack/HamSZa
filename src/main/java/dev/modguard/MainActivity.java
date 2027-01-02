@@ -7,7 +7,9 @@ import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
+import android.os.BatteryManager;
 import android.os.Bundle;
+import android.os.PowerManager;
 import android.provider.DocumentsContract;
 import android.provider.OpenableColumns;
 import android.view.*;
@@ -306,6 +308,23 @@ public final class MainActivity extends Activity {
         }
     }
     private String displayName(Uri u){try(Cursor c=getContentResolver().query(u,new String[]{OpenableColumns.DISPLAY_NAME},null,null,null)){if(c!=null&&c.moveToFirst())return Scanner.clean(c.getString(0),240);}catch(Exception ignored){}return "Selected file";}
+    private long displaySize(Uri u){try(Cursor c=getContentResolver().query(u,new String[]{OpenableColumns.SIZE},null,null,null)){if(c!=null&&c.moveToFirst()&&!c.isNull(0))return c.getLong(0);}catch(Exception ignored){}return -1;}
+    private long freeCacheSpace(){try{return new android.os.StatFs(getCacheDir().getPath()).getAvailableBytes();}catch(RuntimeException e){return Long.MAX_VALUE;}}
+    private boolean deviceBlocked(){
+        try{
+            if(android.os.Build.VERSION.SDK_INT>=30){
+                PowerManager power=(PowerManager)getSystemService(POWER_SERVICE);
+                if(power!=null&&power.getCurrentThermalStatus()>=PowerManager.THERMAL_STATUS_SEVERE)return true;
+            }
+            Intent battery=registerReceiver(null,new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
+            if(battery!=null){
+                int level=battery.getIntExtra(BatteryManager.EXTRA_LEVEL,-1),scale=battery.getIntExtra(BatteryManager.EXTRA_SCALE,-1),status=battery.getIntExtra(BatteryManager.EXTRA_STATUS,-1);
+                boolean charging=status==BatteryManager.BATTERY_STATUS_CHARGING||status==BatteryManager.BATTERY_STATUS_FULL;
+                if(!charging&&level>=0&&scale>0&&level*100L/scale<15)return true;
+            }
+        }catch(RuntimeException ignored){}
+        return false;
+    }
     private void startScan(List<Uri> selected,Uri tree){startScanTrees(selected,tree==null?Collections.emptyList():Collections.singletonList(tree));}
     private android.content.SharedPreferences snapshotPrefs(){return getSharedPreferences("folder_snapshots",MODE_PRIVATE);}
     private byte[] snapshotKey(){
@@ -365,6 +384,7 @@ public final class MainActivity extends Activity {
     }
     private void startScanTrees(List<Uri> selected,List<Uri> trees){
         if(running||packBusy)return;
+        if(deviceBlocked()){status.setText("Scan not started: device is too hot or battery is below 15%.");return;}
         final DetectionPack scanPack=activePack;scannedPackVersion=packVersion();
         Set<String> directKeys=new HashSet<>();
         selected.removeIf(u->!directKeys.add(documentKey(u)));
@@ -424,9 +444,15 @@ public final class MainActivity extends Activity {
                 for(int i=0;i<selected.size()&&!cancelled.get();i++){
                     Uri u=selected.get(i);String name=discovered.get(documentKey(u)).name;final int index=i+1,total=selected.size();
                     runOnUiThread(()->status.setText(index+" / "+total+"  ·  "+name));
+                    if(!FolderPolicy.privateName(name)&&deviceBlocked()){error="Scan stopped: device is too hot or battery is below 15%.";cancelled.set(true);break;}
                     Scanner.Result r;
+                    long fileSize=FolderPolicy.privateName(name)?-1:displaySize(u);
                     if(FolderPolicy.privateName(name)){
                         r=new Scanner.Result(name);r.packVersion=scannedPackVersion;r.format="SKIPPED";r.warn("Potential account or credential file: not inspected.");audit.skip(CoverageAudit.Reason.PRIVATE_FILE,name);
+                    }else if(fileSize>Scanner.FILE_LIMIT){
+                        r=new Scanner.Result(name);r.packVersion=scannedPackVersion;r.warn("File exceeds the 64 MiB limit");audit.skip(CoverageAudit.Reason.FILE_LIMIT,name);
+                    }else if(fileSize>0&&freeCacheSpace()<fileSize*2){
+                        r=new Scanner.Result(name);r.packVersion=scannedPackVersion;r.incomplete=true;r.warn("Not enough free space for the temporary copy");audit.skip(CoverageAudit.Reason.OTHER_ERROR,name);
                     }else try(InputStream in=getContentResolver().openInputStream(u)){
                         if(in==null)throw new IOException("File unavailable");
                         String key=keyFor(u);r=new Scanner(scanPack).scan(in,name,getCacheDir(),readBaseline(key));r.sourceKey=key;
@@ -605,5 +631,5 @@ public final class MainActivity extends Activity {
         // Never keep a scan running intentionally behind a closed/hidden UI.
         if(running){cancelled.set(true);Thread t=scanThread;if(t!=null)t.interrupt();}
     }
-    @Override protected void onDestroy(){cancelled.set(true);Thread t=scanThread;if(t!=null)t.interrupt();worker.shutdownNow();super.onDestroy();}
+    @Override protected void onDestroy(){cancelled.set(true);Thread t=scanThread;if(t!=null)t.interrupt();worker.shutdownNow();cleanupCache();super.onDestroy();}
 }
